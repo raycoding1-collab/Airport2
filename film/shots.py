@@ -31,9 +31,9 @@ SHOTS = [
         (0, (-128, -196, 104), (0, 0, 116), 24), (.5, (-190, -258, 190), (2, 6, 128), 24), (1, (-262, -322, 276), (12, 24, 136), 24)]),
     dict(name='dive', secs=7.5, every=2, spp=4, grade=(.1, .6, 'High Contrast'), grade_in=(1.2, .6, 'Medium High Contrast'), clear=9, steer=[   # pitch down, heading
         (0, (8, 17, 335), 86, 245, 18), (.28, (3, 7, 222), 90, 245, 18), (.56, (0, 0, 84), 90, 245, 18), (.74, (0, -.5, 33), 74, 245, 18), (.87, (-4.5, -9.6, 12), 26, 245, 18), (1, (-13.5, -29, 7.6), 2, 245, 18)]),
-    dict(name='hall', secs=6.5, every=4, spp=5, grade=(1.2, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
+    dict(name='hall', secs=6.5, every=4, spp=6, grade=(1.2, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
         (0, (-57, -122, 6.4), (0, 0, 16.5), 17.5), (1, (-43, -92, 11.5), (0, 0, 18.5), 17.5)]),
-    dict(name='concourse', secs=4.5, every=4, spp=5, grade=(1.4, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
+    dict(name='concourse', secs=4.5, every=4, spp=6, grade=(1.4, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
         (0, (309, -287, 3.6), (226, -247, 6.5), 20), (1, (297, -281.5, 3.9), (215, -243, 6.8), 20)]),
     dict(name='night', secs=8.0, every=6, spp=4, grade=(-.1, .9, 'High Contrast'), grade_to=(.3, .5, 'Medium High Contrast'), dusk='turn', path=[
         (0, (2380, -1060, 400), (0, 20, 5), 28), (1, (2440, -900, 452), (0, 40, 10), 28)]),
