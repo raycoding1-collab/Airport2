@@ -131,10 +131,13 @@ def fetch(rgb, depth, soft, land, near, far, scale, out, zout, sure, leafy, src)
                                 bd = e; b = n
             if b < 0 or bd > 1.6 * max(1., scale * scale):
                 zout[y, x] = 0; continue
-            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; leafy[y, x] = soft[j, i]; src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
+            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; leafy[y, x] = max(soft[j, i], 0.); src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
             for dy in range(-1, 2):                                 # background right beside a silhouette is tinted by what stood in front
                 for dx in range(-1, 2):
-                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03 + .97 * soft[j, i]
+                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03 + .97 * leafy[y, x]
+            if soft[j, i] < 0: sure[y, x] = .03                     # relit across a shadow's edge: other keys know better
+            e = min(min(i, w - 1 - i), min(j, h - 1 - j)) / (.07 * h)    # fade out towards the key's own border: reflections differ from key to key
+            if e < 1: sure[y, x] *= max(e * e * (3 - 2 * e), .01)
             sx = i + (x + .5 - land[j, i, 0]) / scale; sy = j + (y + .5 - land[j, i, 1]) / scale
             fx, fy = int(math.floor(sx)), int(math.floor(sy)); wx[0], wx[1], wx[2], wx[3] = catmull(sx - fx); wy[0], wy[1], wy[2], wy[3] = catmull(sy - fy)
             for c in range(3):

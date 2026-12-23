@@ -112,10 +112,10 @@ class Shot:
         from warp import expand, squeeze
         todo = [x for x in k.get('shade', ()) if x[0].ratio is not None]
         if not todo: return k
-        rgb = k['rgb'].copy(); q = SHUTTER / 3
+        rgb, soft = k['rgb'].copy(), k['soft'].copy(); q = SHUTTER / 3
         for s, at, pos, was in todo:
-            now = s.hidden(pos, (t - q, t, t + q)); m = np.abs(now - was) > .004; at = at[0][m], at[1][m]; rgb[at] = squeeze(expand(rgb[at]) * (1 + (s.ratio - 1) * now[m, None]) / (1 + (s.ratio - 1) * was[m, None]))
-        return dict(k, rgb=rgb)
+            now = s.hidden(pos, (t - q, t, t + q)); m = np.abs(now - was) > .004; at = at[0][m], at[1][m]; rgb[at] = squeeze(expand(rgb[at]) * (1 + (s.ratio - 1) * now[m, None]) / (1 + (s.ratio - 1) * was[m, None])); e = (was[m] > .02) & (was[m] < .98); soft[at[0][e], at[1][e]] = -1
+        return dict(k, rgb=rgb, soft=soft)
 
     def frame(self, f):
         """Linear light and depth for frame f (fractions allowed)."""
