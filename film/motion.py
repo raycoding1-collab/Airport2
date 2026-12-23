@@ -6,7 +6,7 @@ Aircraft circle the centre at constant radius, so they keep the banked runway's 
 import math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
-from landform import LAKE_Z, LOW_Z
+from landform import LAKE_Z, LOW_Z, R_RING, RING_Z, W_RING, ring_profile
 from dam import bridge_path
 
 # falls: drop height, extra head at the lip, effective gravity (m, m, m/s2), top height
@@ -143,6 +143,16 @@ def save_folk(work):
     np.savez(work + '/folk.npz', **{f'{i}{k}': v for i, (_, f) in enumerate(_state['crowd']) for k, v in f.__dict__.items()})
 
 
+def save_planes(work, home=None):
+    """Triangles of every aircraft that moves in the film, where it is parked, for carrying its shadow."""
+    import bpy, shots
+    home = home or _state['home']; out = {}
+    for n in sorted({n for s in shots.SHOTS for n in s.get('aircraft', {})}):
+        me = bpy.data.objects[n].data; v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', v); m = np.array(home[n]); me.calc_loop_triangles(); f = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get('vertices', f)
+        out[n] = (v.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])[f].reshape(-1, 3, 3).astype(np.float32)
+    np.savez_compressed(work + '/planes.npz', **out)
+
+
 def pose(t, shot=None, people=True):
     """Put every moving thing where it is t seconds into the shot."""
     import bpy
@@ -198,6 +208,40 @@ def leg_slots(k, n):
 
 
 # the frame builder's side ------------------------------------------------------------------------------------
+class Shadow:
+    """The shadow an aircraft casts on the runway. Key frames hold it where it was, so the runway is relit for the new moment."""
+    CELL, SOFT = .25, .45                                         # metres: raster size, and half-width of the soft edge
+
+    def __init__(self, tris, actor, sun):
+        big = np.linalg.norm(tris - np.roll(tris, 1, 1), axis=2).max(1) > .8; self.tris, self.dots = tris[big], np.unique(np.round(tris[~big].reshape(-1, 3), 1), axis=0)      # small ones are drawn as dots
+        self.actor, self.lean, self.kept, self.ratio = actor, sun[:2] / sun[2], {}, None
+
+    def flat(self, p): return p[:, :2] - self.lean * p[:, 2:3]    # slid along the sunlight to height 0
+
+    def shape(self, t):
+        """Raster of the shadow at time t: corner, and how much of the sun is hidden."""
+        t = round(t, 4)
+        if t not in self.kept:
+            from PIL import Image, ImageDraw
+            from scipy.ndimage import binary_closing, gaussian_filter
+            M = flight(self.actor, t); q = self.flat(np.concatenate([self.tris.reshape(-1, 3), self.dots]) @ M[:3, :3].T + M[:3, 3]); lo = q.min(0) - 6; n = np.ceil((q.max(0) + 6 - lo) / self.CELL).astype(int); q = (q - lo) / self.CELL; k = len(self.tris) * 3
+            im = Image.new('L', tuple(int(c) for c in n), 0); d = ImageDraw.Draw(im); [d.polygon([tuple(c) for c in tri], fill=1) for tri in q[:k].reshape(-1, 3, 2)]; d.point([tuple(c) for c in q[k:]], fill=1)
+            if len(self.kept) > 40: self.kept.clear()
+            self.kept[t] = (lo, gaussian_filter(binary_closing(np.asarray(im) > 0, iterations=2).astype(np.float32), self.SOFT / self.CELL))
+        return self.kept[t]
+
+    def hidden(self, p, t):
+        """Share of the sun hidden at points p. t may be a list of moments to average, for a moving edge."""
+        if np.ndim(t): return sum(self.hidden(p, x) for x in t) / len(t)
+        lo, m = self.shape(t); k = np.floor((self.flat(p) - lo) / self.CELL).astype(int); ok = (k >= 0).all(1) & (k[:, 0] < m.shape[1]) & (k[:, 1] < m.shape[0]); out = np.zeros(len(p), np.float32); out[ok] = m[k[ok, 1], k[ok, 0]]; return out
+
+    def find(self, pos, t, spare):
+        """Runway points the shadow touches within about spare metres of where it is at time t."""
+        r = np.hypot(pos[:, 0], pos[:, 1]); near = np.abs(r - R_RING) < W_RING / 2 + 1; near[near] = np.abs(RING_Z + ring_profile((r[near] - R_RING) / W_RING + .5) - pos[near, 2]) < .5
+        if near.sum() < 400: return near & False
+        lo, m = self.shape(t); q = self.flat(pos); return near & (q > lo - spare).all(1) & (q < lo + np.array(m.shape[::-1]) * self.CELL + spare).all(1)
+
+
 def advance(pos, ids, t0, t1, shot, folk=None):
     """World positions at time t1 of points seen at t0. ids are the render's object indices."""
     out = pos.copy(); dt = t1 - t0

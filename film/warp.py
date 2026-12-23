@@ -12,6 +12,10 @@ from numba import njit, prange
 FAR = 1e6
 
 
+def squeeze(x): return np.log2(1 + 16 * np.maximum(x, 0)).astype(np.float32)      # keys are carried and mixed on a near-logarithmic scale,
+def expand(y): return ((np.exp2(y) - 1) / 16).astype(np.float32)                   # so a lamp cannot ring black dots into the leaves beside it
+
+
 def pack(c, w, h):
     """Camera as a flat array: position, rotation, half-width tangent, size."""
     return np.concatenate([np.array(c['loc'], float), np.array(c['rot'], float).ravel(), [c['tan'], w, h]])
@@ -85,7 +89,25 @@ def catmull(t):
 
 
 @njit(parallel=True, cache=True)
-def fetch(rgb, depth, land, near, far, scale, out, zout, sure, src):
+def rough(depth, out):
+    """1 in foliage, where nearly every pixel sits beside a nearer one; 0 on surfaces and along clean outlines."""
+    h, w = depth.shape; edge = np.zeros((h, w), np.uint8)
+    for j in prange(h):
+        for i in range(w):
+            lim = .97 * min(depth[j, i], 5e4)
+            for dy in range(-1, 2):
+                for dx in range(-1, 2):
+                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: edge[j, i] = 1
+    for j in prange(h):
+        for i in range(w):
+            n = 0
+            for dy in range(-3, 4):
+                for dx in range(-3, 4): n += edge[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)]
+            q = min(max((n / 49 - .2) / .15, 0.), 1.); out[j, i] = q * q * (3 - 2 * q)
+
+
+@njit(parallel=True, cache=True)
+def fetch(rgb, depth, soft, land, near, far, scale, out, zout, sure, leafy, src):
     """Colour and depth for each new pixel. zout is 0 where the key saw nothing for that place."""
     H, W = near.shape; h, w = land.shape[:2]; tol = .02
     for y in prange(H):
@@ -109,10 +131,10 @@ def fetch(rgb, depth, land, near, far, scale, out, zout, sure, src):
                                 bd = e; b = n
             if b < 0 or bd > 1.6 * max(1., scale * scale):
                 zout[y, x] = 0; continue
-            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
+            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; leafy[y, x] = soft[j, i]; src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
             for dy in range(-1, 2):                                 # background right beside a silhouette is tinted by what stood in front
                 for dx in range(-1, 2):
-                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03
+                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03 + .97 * soft[j, i]
             sx = i + (x + .5 - land[j, i, 0]) / scale; sy = j + (y + .5 - land[j, i, 1]) / scale
             fx, fy = int(math.floor(sx)), int(math.floor(sy)); wx[0], wx[1], wx[2], wx[3] = catmull(sx - fx); wy[0], wy[1], wy[2], wy[3] = catmull(sy - fy)
             for c in range(3):
@@ -133,7 +155,7 @@ def weights(p):
 
 
 @njit(parallel=True, cache=True)
-def blend(cols, zs, sure, wt, inner, out, zout):
+def blend(cols, zs, sure, leafy, wt, inner, out, zout):
     """cols: keys x H x W x 3. inner marks the two keys either side of the new frame."""
     n, H, W = zs.shape
     for y in prange(H):
@@ -147,9 +169,12 @@ def blend(cols, zs, sure, wt, inner, out, zout):
                     if 0 < zs[k, y, x] < z: z = zs[k, y, x]
             if z > 1e11:
                 zout[y, x] = 0; continue
-            lo[:] = 1e9; hi[:] = -1e9; got = 0
+            fuzz = 0.0                                              # leaves differ in depth from key to key, so be lenient there
+            for k in range(n):
+                if zs[k, y, x] > 0: fuzz = max(fuzz, leafy[k, y, x])
+            far = z * (1.03 + .4 * fuzz); lo[:] = 1e9; hi[:] = -1e9; got = 0
             for k in range(n):                                      # what the inner keys show around this pixel
-                if not inner[k] or zs[k, y, x] <= 0 or zs[k, y, x] > z * 1.03: continue
+                if not inner[k] or zs[k, y, x] <= 0 or zs[k, y, x] > far: continue
                 got += 1
                 for dy in range(-1, 2):
                     for dx in range(-1, 2):
@@ -160,7 +185,7 @@ def blend(cols, zs, sure, wt, inner, out, zout):
             acc[:] = 0; t = 0.0; zz = 0.0
             for k in range(n):
                 q = zs[k, y, x]
-                if q <= 0 or q > z * 1.03: continue
+                if q <= 0 or q > far: continue
                 g = (wt[k] + 1e-6) * sure[k, y, x]; t += g; zz += g * min(q, 1e8)
                 for c in range(3):
                     v = cols[k, y, x, c]
@@ -198,10 +223,10 @@ class Warper:
 
     def one(self, key, cam, moved):
         """Colour and depth of one key seen from cam. moved: where the key's moving points are now."""
-        W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32)
+        W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32); leafy = np.zeros((H, W), np.float32)
         carry(key['z'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
-        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], self.land, self.near, self.far, self.scale, rgb, z, sure, self.src)
-        return rgb, z, sure
+        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], key['soft'], self.land, self.near, self.far, self.scale, rgb, z, sure, leafy, self.src)
+        return rgb, z, sure, leafy
 
     def frame(self, keys, cam, wt, inner, moved, swept=None, top=0):
         """swept: for the heaviest key, its moving points as the shutter opens and closes; gives self.vel for them."""
@@ -212,5 +237,5 @@ class Warper:
             i = order[-1]; h, w = self.land.shape[:2]; v = np.zeros((h * w, 2), np.float32); v[keys[i]['ij'][0] * w + keys[i]['ij'][1]] = swept
             on = got[i][1] > 0; self.vel = np.where(on[..., None], v[self.src], 0)
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32)
-        blend(np.stack([g[0] for g in got]), np.stack([g[1] for g in got]), np.stack([g[2] for g in got]), np.array(wt), np.array(inner), rgb, z)
-        return rgb, z, patch(rgb, z)
+        blend(np.stack([g[0] for g in got]), np.stack([g[1] for g in got]), np.stack([g[2] for g in got]), np.stack([g[3] for g in got]), np.array(wt), np.array(inner), rgb, z)
+        left = patch(rgb, z); return expand(rgb), z, left

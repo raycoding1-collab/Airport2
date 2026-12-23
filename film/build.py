@@ -31,7 +31,7 @@ def jobs(work, shot, scale, a, b, tag='', **k):
         out = spot(work, shot, f, scale, tag)
         if os.path.exists(out + '.exr'): continue
         w, h = key_size(scale); j = dict(out=out, shot=shot['name'], t=f / FPS, w=w, h=h, tan=shots.view(shot, f / FPS)['tan'] * w / round(shots.W * scale), spp=shot['spp'], seed=f + 100, index=True, **shot.get('job', {}), **k)
-        p = f"{work}/jobs/k_{next(i for i, s in enumerate(shots.SHOTS) if s['name'] == shot['name']):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
+        p = f"{work}/jobs/{os.environ.get('QUEUE', 'k')}_{next(i for i, s in enumerate(shots.SHOTS) if s['name'] == shot['name']):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
     print(f"{shot['name']}{tag}: {n} keys queued of {len(ks)}")
 
 
@@ -59,28 +59,52 @@ def lit(z, cam, t):
 
 def load(path, W, H):
     import OpenEXR
-    from warp import pack
+    from warp import pack, rough, squeeze
     with OpenEXR.File(path + '.exr', separate_channels=True) as f:
         c = {k: v for part in f.parts for k, v in ((n, ch.pixels) for n, ch in part.channels.items())}
     pick = lambda e: next(v for k, v in c.items() if k.endswith(e))
     z = next(v for k, v in c.items() if 'Depth' in k or k.endswith('.Z')).astype(np.float32); m = json.load(open(path + '.json')); idx = next((v for k, v in c.items() if 'Object Index' in k or 'IndexOB' in k), z * 0)
-    ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); jj, ii = np.nonzero(ids)
+    ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); soft = np.empty_like(z); rough(z, soft); jj, ii = np.nonzero(ids)
     u = (2 * (ii + .5) / m['w'] - 1) * m['tan']; v = (1 - 2 * (jj + .5) / m['h']) * m['tan'] * m['h'] / m['w']
     pos = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[jj, ii][:, None].astype(float)
-    return dict(rgb=np.stack([pick('Combined.' + k) for k in 'RGB'], -1).astype(np.float32), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
+    return dict(soft=soft, rgb=squeeze(np.stack([pick('Combined.' + k) for k in 'RGB'], -1)), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
 
 
 class Shot:
     def __init__(self, work, shot, scale, tag=''):
         from warp import Warper
         self.work, self.shot, self.scale, self.tag = work, shot, scale, tag; self.W, self.H = round(shots.W * scale), round(shots.H * scale)
-        w, h = key_size(scale); self.warp = Warper(self.W, self.H, w, h); self.keys = {}; self.folk = folk(work)
+        w, h = key_size(scale); self.warp = Warper(self.W, self.H, w, h); self.keys = {}; self.folk = folk(work); self.shades = shades(work, shot)
 
     def key(self, f):
         if f not in self.keys:
             if len(self.keys) > 5: del self.keys[min(self.keys)]
-            p = spot(self.work, self.shot, f, self.scale, self.tag); self.keys[f] = load(p, self.W, self.H) if os.path.exists(p + '.exr') else None
+            p = spot(self.work, self.shot, f, self.scale, self.tag); self.keys[f] = self.shaded(load(p, self.W, self.H)) if os.path.exists(p + '.exr') else None
         return self.keys[f]
+
+    def shaded(self, k):
+        """Notes the runway in and around each aircraft's shadow, to be relit as the shadow moves on."""
+        if not self.shades: return k
+        h, w = k['z'].shape; c = k['cam']; free = (k['z'] < 900); free[k['ij']] = False; jj, ii = np.nonzero(free); u = (2 * (ii + .5) / w - 1) * c[12]; v = (1 - 2 * (jj + .5) / h) * c[12] * h / w
+        pos = c[:3] + np.stack([u, v, -np.ones_like(u)], -1) @ c[3:12].reshape(3, 3).T * k['z'][jj, ii][:, None]; k['shade'] = []
+        for s in self.shades:
+            m = s.find(pos, k['t'], abs(s.actor['speed']) * 2 * self.shot['every'] / FPS + 4)
+            if not m.any(): continue
+            was = s.hidden(pos[m], k['t']); k['shade'].append((s, (jj[m], ii[m]), pos[m], was))
+            if s.ratio is None and (was > .99).sum() > 1500 and (was < .01).sum() > 1500:
+                from warp import expand
+                x = expand(k['rgb'][jj[m], ii[m]]); s.ratio = np.median(x[was > .99], 0) / np.median(x[was < .01], 0); print('shadow keeps', np.round(s.ratio, 2), 'of the light')
+        return k
+
+    def relit(self, k, t):
+        from blur import SHUTTER
+        from warp import expand, squeeze
+        todo = [x for x in k.get('shade', ()) if x[0].ratio is not None]
+        if not todo: return k
+        rgb = k['rgb'].copy(); q = SHUTTER / 3
+        for s, at, pos, was in todo:
+            now = s.hidden(pos, (t - q, t, t + q)); m = np.abs(now - was) > .004; at = at[0][m], at[1][m]; rgb[at] = squeeze(expand(rgb[at]) * (1 + (s.ratio - 1) * now[m, None]) / (1 + (s.ratio - 1) * was[m, None]))
+        return dict(k, rgb=rgb)
 
     def frame(self, f):
         """Linear light and depth for frame f (fractions allowed)."""
@@ -94,8 +118,8 @@ class Shot:
         moved = [motion.advance(k['pos'], k['ids'], k['t'], t, self.shot, self.folk) if len(k['ids']) else k['pos'] for k, _, _ in use]
         top = max(range(len(use)), key=lambda i: use[i][1]); k = use[top][0]; q = SHUTTER / 2; self.ends = [pack(shots.view(self.shot, t + s), self.W, self.H) for s in (-q, q)]; swept = None
         if len(k['ids']):
-            a, b = (project(motion.advance(k['pos'], k['ids'], k['t'], t + s, self.shot, self.folk), c) for s, c in zip((-q, q), self.ends)); swept = np.nan_to_num(b - a); swept[np.abs(swept).max(1) > 400] = 0
-        rgb, z, left = self.warp.frame([k for k, _, _ in use], cam, [w for _, w, _ in use], [i for _, _, i in use], moved, swept, top)
+            x = [motion.advance(k['pos'], k['ids'], k['t'], t + s, self.shot, self.folk) for s in (-q, q)]; a, b = (project(p, c) for p, c in zip(x, self.ends)); swept = np.nan_to_num(b - a); swept[(np.abs(swept).max(1) > 400) | (x[0][:, 0] > 1e8) | (x[1][:, 0] > 1e8)] = 0
+        rgb, z, left = self.warp.frame([self.relit(k, t) for k, _, _ in use], cam, [w for _, w, _ in use], [i for _, _, i in use], moved, swept, top)
         vel = np.empty((self.H, self.W, 2), np.float32); camera_speed(z, cam, *self.ends, vel)
         if self.warp.vel is not None: on = np.abs(self.warp.vel).max(-1) > 0; vel[on] = self.warp.vel[on]
         self.vel = vel; return rgb, z, left, cam, t
@@ -103,6 +127,16 @@ class Shot:
     def soften(self, x, z):
         from blur import smear
         out = np.empty_like(x); smear(x, np.minimum(z, 1e6), self.vel, 72 * self.scale, out); return out
+
+
+def shades(work, shot):
+    """The shadows of the shot's moving aircraft, in daylight."""
+    p = work + '/planes.npz'
+    if shot.get('dusk') or not shot.get('aircraft') or not os.path.exists(p): return []
+    from landform import SUN_EL, SUN_AZ
+    from motion import Shadow
+    e, a = math.radians(SUN_EL), math.radians(SUN_AZ); sun = np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)]); d = np.load(p)
+    return [Shadow(d[n].astype(float), shot['aircraft'][n], sun) for n in sorted(shot['aircraft'])]
 
 
 def folk(work):
