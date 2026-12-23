@@ -31,7 +31,9 @@ front left door of each aircraft. A promenade follows the lake's outer shore.
 
 **One pattern.** The roof tiles and the roof beams use the same golden-angle points, the spacing of
 seeds in a sunflower. Tiles are solar, clear glass, pearl or planted; the planted ones carry
-sedum, grasses and flowers along the eaves.
+sedum, grasses and flowers along the eaves. At the end of each arm
+the roof sweeps down to a point, the glass wall stops beneath it, and the stone deck tapers into
+the lake.
 
 ## Numbers
 
