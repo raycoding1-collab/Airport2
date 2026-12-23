@@ -170,7 +170,10 @@ def main():
     look = sys.argv[7] if len(sys.argv) > 7 else 'High Contrast'
     exposure, amount = (float(sys.argv[k]) if len(sys.argv) > k else d for k, d in ((5, .2), (6, 1.0)))
     t = time.time(); m = json.load(open(base + '.json'))
-    rgb, z = read_exr(base + '.exr')
+    rgb, z = read_exr(base + '.exr'); n = 1                     # later passes, if any, are averaged in
+    while os.path.exists(f'{base}.{n + 1}.exr'):
+        rgb += read_exr(f'{base}.{n + 1}.exr')[0]; n += 1
+    rgb /= n
     import OpenEXR
     with OpenEXR.File(sky) as f:
         ch = f.channels(); px = next(iter(ch.values())).pixels if len(ch) == 1 else np.stack([ch[k].pixels for k in 'RGB'], -1)
