@@ -103,7 +103,7 @@ def main(out, edit):
     if 'ring' in at: put(fx, wet(fly(at['ring'][1] + 2.5, 1.5, 110), gorge, .3), at['ring'][0] - .5, .20)
     if 'train' in at: put(fx, wet(glide(at['train'][1] + 1.6, ([0, .25, .6, 1], [0, 1, .7, 0])), gorge, .3), at['train'][0] - .6, .10)
     music = wet(score(total, cuts), room(5.5, 4200, .03), .5); x = fx + music * 1.25; t = np.arange(N) / SR; x *= ease(t / 1.8) * ease((total - t) / 3.0)
-    x = sosfilt(butter(2, 28, 'high', fs=SR, output='sos'), x); x /= np.sqrt((x ** 2).mean()) / 10 ** (-19 / 20); x = np.tanh(x * 1.05) / 1.05; x *= min(1., .89 / np.abs(x).max())
+    x = sosfilt(butter(2, 28, 'high', fs=SR, output='sos'), x); x /= np.sqrt((x ** 2).mean()) / 10 ** (-16.5 / 20); x = np.tanh(x * 1.05) / 1.05; x *= min(1., .89 / np.abs(x).max())
     from scipy.io import wavfile
     wavfile.write(out, SR, (x.T * 32767).astype(np.int16)); print(f'{total:.1f}s, peak {np.abs(x).max():.2f}, level {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB')
 
