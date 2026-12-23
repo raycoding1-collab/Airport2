@@ -1,0 +1,25 @@
+"""Quick look at a saved scene, without rebuilding it.
+
+Usage: python preview.py SCENE.blend OUT.png VIEW [WIDTH] [SAMPLES]
+"""
+import os, sys, time
+import bpy
+from landform import camera
+
+VIEWS = {   # location, target, lens
+    'hero': ((-1500, -2900, 1050), (150, 250, 40), 26),
+    'ring': ((-1720, -900, 70), (-900, 900, 60), 24),
+    'plan': ((0, -10, 5200), (0, 0, 0), 35),
+}
+
+if __name__ == '__main__':
+    src, out, view = sys.argv[1:4]
+    w, spp = (int(sys.argv[k]) if len(sys.argv) > k else d for k, d in ((4, 800), (5, 16)))
+    bpy.ops.wm.open_mainfile(filepath=os.path.abspath(src))
+    s = bpy.context.scene
+    camera(*VIEWS[view])
+    s.render.engine = 'CYCLES'; s.cycles.samples = spp; s.cycles.use_denoising = True; s.cycles.max_bounces = 5
+    s.render.resolution_x, s.render.resolution_y = w, w * 9 // 16
+    s.view_settings.view_transform = 'AgX'; s.view_settings.exposure = -.6
+    s.render.filepath = os.path.abspath(out)
+    t = time.time(); bpy.ops.render.render(write_still=True); print(f'{view}: {time.time() - t:.1f}s')
