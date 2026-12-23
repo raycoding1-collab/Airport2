@@ -160,6 +160,35 @@ def bridge():
     return merge(deck + rail), piers, body, glass
 
 
+def portal(half=9.5, n=40):
+    """Where the trains enter: a stone arch standing proud of the wall on a tapered corbel, with rings of light inside."""
+    a = math.radians(BRIDGE_DEG); d, s = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
+    at = lambda x, o, z: np.concatenate([(R_OUT + o)[..., None] * d + x[..., None] * s, z[..., None]], -1)
+    t = np.linspace(0, math.pi, n); floor, spring, rise = -19.5, -11.0, 6.0
+
+    def arch(e):
+        return np.r_[half + e, (half + e) * np.cos(t), -half - e], np.r_[floor, spring + (rise + e) * np.sin(t), floor]
+
+    def sheet(rows):
+        v = np.concatenate([at(x, np.full(len(x), float(o)), z) for (x, z), o in rows]); k = len(rows[0][0][0]); i = np.arange(len(rows) * k).reshape(-1, k)
+        return v, np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+
+    w = half + 3; prism = np.array([(2, floor), (15, floor), (15, floor - 2), (2, floor - 14)])
+    v = np.concatenate([at(np.full(4, x), prism[:, 0], prism[:, 1]) for x in (-w, w)])
+    corbel = (v, np.array([(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (0, 3, 2, 1), (4, 5, 6, 7)]))
+    stone = merge([sheet([(arch(e), o) for e, o in ((0, 2), (0, 14.4), (.5, 15), (1.7, 15), (1.7, 14.6), (3, 14.6), (3, 2))]), corbel])
+    x, z = arch(-.05); dark = sheet([((x, z), 4.7), ((x * 0, z * 0 + floor), 4.7)])
+    lamps = merge([sheet([(arch(-.12), o), (arch(-.12), o + .5)]) for o in (6.5, 9.5, 12.5)])
+    return stone, dark, lamps
+
+
+def add_portal():
+    import bpy
+    stone, dark, lamps = portal()
+    add_mesh('Portal', *stone, bpy.data.materials['Arch stone'], False); add_mesh('Portal depth', *dark, principled('Tunnel dark', (.012, .012, .014), .9)[0], False)
+    add_mesh('Portal lights', *lamps, bpy.data.materials['Arcade light'], False)
+
+
 def build():
     concrete = principled('Dam concrete', (.44, .42, .38), .78)[0]
     concrete_look(concrete)
@@ -167,7 +196,6 @@ def build():
     warm = principled('Arcade light', (1, .7, .4), .5, Emission_Color=(1, .58, .25, 1), Emission_Strength=11.0)[0]
     add_mesh('Dam', *dam_wall(), concrete, False)
     ang = np.linspace(0, 2 * math.pi, 1441); c = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)
-    d = float(face(np.array([.0]), np.array([CREST - 14]))[0])
     add_mesh('Arch surrounds', *surrounds(), principled('Arch stone', (.47, .44, .38), .75)[0], False)
     add_mesh('Arcade lights', *arch_lights(), warm, False)
     add_mesh('Crest rim', *merge([ribbon(c(R_OUT - .8), c(R_OUT + 3.4), CREST + 1.1, CREST - 1.4)]), pale, False)
@@ -178,6 +206,7 @@ def build():
     add_mesh('Maglev viaduct', *deck, pale, False); add_mesh('Maglev piers', *piers, pale)
     add_mesh('Maglev trains', *body, principled('Train white', (.85, .86, .87), .2, Coat_Weight=1.0)[0])
     add_mesh('Train windows', *glass, principled('Train glass', (.01, .015, .02), .05)[0])
+    add_portal()
     return len(spill_bays())
 
 

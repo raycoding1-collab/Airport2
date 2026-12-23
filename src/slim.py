@@ -114,6 +114,8 @@ def small_sky(path):
     import OpenEXR
     with OpenEXR.File(path) as f:
         c = f.channels(); a = next(iter(c.values())).pixels if len(c) == 1 else np.stack([c[k].pixels for k in 'RGB'], -1)
+    from scipy.ndimage import gaussian_filter
+    a = gaussian_filter(a[..., :3], (2.5, 2.5, 0), mode=('nearest', 'wrap', 'nearest'))    # hides the clouds' fine dither
     new = os.path.join(tempfile.mkdtemp(), os.path.basename(path))
     OpenEXR.File({'compression': OpenEXR.DWAB_COMPRESSION, 'type': OpenEXR.scanlineimage}, {'RGB': a[..., :3].astype(np.float16)}).write(new)
     return new

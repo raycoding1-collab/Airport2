@@ -1,6 +1,6 @@
 """Volumetric mist, sunbeams and final grade, computed per pixel from a render's depth.
 
-Usage: python mist.py RENDER_BASENAME OUT.png SKY.exr CACHE_DIR [EXPOSURE] [MIST 0-2] [LOOK]
+Usage: python mist.py RENDER_BASENAME OUT.png SKY.exr CACHE_DIR [EXPOSURE] [MIST 0-2] [LOOK] [pale]
 Mist fills the gorge, thins over the plateau and thickens where the falls land. A shadow map of
 the terrain decides where sunlight reaches it, which is what makes the beams between the peaks.
 """
@@ -133,6 +133,15 @@ def soften(fog, depth, r):
     return out
 
 
+def calm_sky(rgb, z, r):
+    """Smooth the fine dither left in the clouds. Pixels close to a silhouette are left alone."""
+    from scipy.ndimage import minimum_filter
+    k = minimum_filter((z > 1e6).astype(np.float32), 5); w = gaussian_filter(k, r) + 1e-6; out = rgb.copy(); on = k > 0
+    for c in range(3):
+        out[..., c][on] = (gaussian_filter(np.minimum(rgb[..., c], 50) * k, r) / w)[on]
+    return out
+
+
 def read_exr(path):
     import OpenEXR
     with OpenEXR.File(path, separate_channels=True) as f:
@@ -169,25 +178,29 @@ def main():
     base, out, sky, cache = sys.argv[1:5]
     look = sys.argv[7] if len(sys.argv) > 7 else 'High Contrast'
     exposure, amount = (float(sys.argv[k]) if len(sys.argv) > k else d for k, d in ((5, .2), (6, 1.0)))
+    pale = len(sys.argv) > 8                                    # looking into the sun: cooler, brighter mist and richer colour
     t = time.time(); m = json.load(open(base + '.json'))
     rgb, z = read_exr(base + '.exr'); n = 1                     # later passes, if any, are averaged in
     while os.path.exists(f'{base}.{n + 1}.exr'):
         rgb += read_exr(f'{base}.{n + 1}.exr')[0]; n += 1
-    rgb /= n
+    rgb /= n; rgb = calm_sky(rgb, z, 8 * rgb.shape[1] / 3840)
     import OpenEXR
     with OpenEXR.File(sky) as f:
         ch = f.channels(); px = next(iter(ch.values())).pixels if len(ch) == 1 else np.stack([ch[k].pixels for k in 'RGB'], -1)
     hh = px.shape[0]; amb = px[int(hh * .15):int(hh * .48), ..., :3].mean((0, 1)).astype(float) * np.array([.50, .60, .74])
+    amb = amb * (2.0 if pale else 1.0)
     shade = shadow_map(cache); t1 = time.time()
     e, a = math.radians(SUN_EL), math.radians(SUN_AZ)
     sun = np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
     noise = sum(value_noise(64, c, 80 + c) * w for c, w in ((4, .5), (8, .3), (16, .2))).astype(np.float32)
     noise = (noise - noise.min()) / np.ptp(noise)
-    fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([17.0, 12.6, 9.0]) * (0 if m['dusk'] else 1), amb, shade, noise, amount, 84)
+    fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([19.0, 15.5, 12.5] if pale else [17.0, 12.6, 9.0]) * (0 if m['dusk'] else 1), amb, shade, noise, amount, 84)
     fog = soften(soften(fog, z, 3), z, 2)
     fog = gaussian_filter(fog, (.7, .7, 0))                     # hides the hard edges of the depth pass
     x = rgb * fog[..., 3:] + fog[..., :3]
     x = x + .10 * bloom(x)
+    if pale:
+        l = x @ np.array([.2126, .7152, .0722], np.float32); x = np.maximum(l[..., None] + (x - l[..., None]) * 1.22, 0)
     yy, xx = np.mgrid[-1:1:x.shape[0] * 1j, -1:1:x.shape[1] * 1j]
     x = x * (1 - .16 * np.clip((xx ** 2 + yy ** 2) / 2, 0, 1) ** 1.3)[..., None].astype(np.float32)
     grade(x, out, exposure, 'AgX - ' + look)
