@@ -45,8 +45,8 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 
 ## Build plan
 
-- [ ] 1. Sky: procedural HDR dome with volumetric clouds and a low golden sun
-- [ ] 2. Terrain: karst towers, basin, lake, banked ring runway
+- [x] 1. Sky: `src/sky.py` works at 1536 px. Still to do: final 8K render, crisper cloud detail, warmer light
+- [x] 2. Terrain: `src/landform.py` (karst, basin, lake, ring runway banked 0-17.6 deg). Cliff greenery and valley mist come with step 5
 - [ ] 3. Terminal: hub roof, oculus funnel, six arms, scales, glazing, columns
 - [ ] 4. Water: central vortex, canyon falls, lake surface, mist
 - [ ] 5. Nature: procedural trees, planting, terraces
@@ -54,3 +54,10 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 - [ ] 7. Low-resolution camera and lighting tests, then refine
 - [ ] 8. Final 4K stills: aerial hero, vortex hall, water canyon, gates, ring landing, dusk
 - [ ] 9. Export .blend and GLB, build the interactive viewer, publish privately
+
+## How to work on it
+
+- Build the site: `python src/landform.py OUT.blend SKY.exr` (about 10 s)
+- Check a view: `python src/preview.py SCENE.blend OUT.png hero|ring|plan` (about 10 s)
+- Terminal roof method: one height field, a smooth union of the hub and six spiral arms, so
+  there are no seams. Scales are placed on it by golden angle, about 4.5 m apart.

@@ -35,21 +35,31 @@ def ring_profile(s):
 
 
 def karst(x, y):
-    """Steep, tree-topped limestone towers, clustered into ranges with open valleys."""
+    """Slender, fluted limestone towers: tall peaks, each with a skirt of smaller ones."""
     rng = np.random.default_rng(7)
-    ang, rad = rng.random(1500) * 2 * math.pi, 2250 + 8500 * rng.random(1500) ** .8
+    n = 620
+    ang, rad = rng.random(n) * 2 * math.pi, 2350 + 8300 * rng.random(n) ** .75
     px, py = rad * np.cos(ang), rad * np.sin(ang)
-    keep = fbm(px, py, 2600, 2, 3) > .47
+    keep = fbm(px, py, 2300, 2, 3) > .40 + .10 * smooth(4200, 2400, rad)
     px, py, rad = px[keep], py[keep], rad[keep]
     n = len(px)
-    size = rng.uniform(130, 330, n) * (1 + .35 * smooth(3500, 9000, rad))
-    high = size * rng.uniform(.9, 1.9, n) * (.65 + .6 * smooth(2300, 5500, rad))
-    wx = x + 150 * (fbm(x, y, 420, 4, 11) - .5) + 34 * (fbm(x, y, 70, 3, 12) - .5)
-    wy = y + 150 * (fbm(x, y, 420, 4, 13) - .5) + 34 * (fbm(x, y, 70, 3, 14) - .5)
-    d, i = cKDTree(np.c_[px, py]).query(np.c_[wx.ravel(), wy.ravel()], k=5, workers=-1)
+    size = np.clip(rng.lognormal(math.log(165), .38, n), 85, 420) * (1 + .5 * smooth(3500, 9500, rad))
+    high = size * rng.uniform(1.5, 3.3, n) * (.60 + .55 * smooth(2300, 5200, rad))
+    k = 4                                                       # satellites around each peak
+    a, d = rng.random((n, k)) * 2 * math.pi, rng.uniform(.7, 1.7, (n, k)) * size[:, None]
+    px = np.r_[px, (px[:, None] + d * np.cos(a)).ravel()]
+    py = np.r_[py, (py[:, None] + d * np.sin(a)).ravel()]
+    f = rng.uniform(.35, .75, (n, k))
+    high = np.r_[high, (high[:, None] * f * rng.uniform(.5, 1.0, (n, k))).ravel()]
+    size = np.r_[size, (size[:, None] * f).ravel()]
+    far = np.hypot(px, py) > 2150                               # keep the approach clear
+    px, py, high, size = px[far], py[far], high[far], size[far]
+    wx = x + 190 * (fbm(x, y, 380, 4, 11) - .5) + 60 * (fbm(x, y, 85, 4, 12) - .5)
+    wy = y + 190 * (fbm(x, y, 380, 4, 13) - .5) + 60 * (fbm(x, y, 85, 4, 14) - .5)
+    d, i = cKDTree(np.c_[px, py]).query(np.c_[wx.ravel(), wy.ravel()], k=8, workers=-1)
     q = d / size[i]
-    h = high[i] * np.clip(1 - q ** 2.6, 0, None) ** .62
-    h = (h ** 4).sum(1) ** .25                                  # soft union of towers
+    h = high[i] * np.where(q < 1, (1 - np.clip(q, 0, 1) ** 1.9) ** .85, 0) + .16 * high[i] * np.exp(-q * q * .8)
+    h = (h ** 5).sum(1) ** .2                                   # soft union of towers
     return h.reshape(x.shape)
 
 
@@ -57,7 +67,7 @@ def height(x, y):
     r = np.hypot(x, y)
     hills = 60 * (fbm(x, y, 900, 5, 21) - .42) * smooth(1700, 2600, r)
     k = karst(x, y)
-    cracks = 26 * (fbm(x, y, 95, 4, 22, True) - .5) * np.clip(k / 120, 0, 1)
+    cracks = 58 * (fbm(x, y, 120, 5, 22, True) - .55) * np.clip(k / 160, 0, 1)
     z = hills + k + cracks
     z += 5 * (fbm(x, y, 260, 4, 23) - .5) * smooth(980, 1080, r) * (1 - smooth(1330, 1400, r))
     a = np.arctan2(y, x)                                        # inner moat lake, shoreline with six bays
