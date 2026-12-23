@@ -8,8 +8,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- Gallery and facts: work even without WebGL ---------- */
 const shots = [
   ['edge', 'The plateau at sunrise'], ['sunward', 'Sunbeams through the eastern gap'], ['hall', 'The hall, beneath the fall'],
-  ['gates', 'Gates on the lake'], ['canyon', 'Between two arms'], ['halo', 'Level with the Halo'],
-  ['dusk', 'Blue hour'], ['ring', 'The runway on the crest'], ['night', 'The dam by lamplight'], ['concourse', 'A garden arm'],
+  ['canyon', 'Between two arms'], ['halo', 'Level with the Halo'], ['dusk', 'Blue hour'],
+  ['concourse', 'A garden arm'], ['ring', 'The runway on the crest'], ['gates', 'Gates on the lake'], ['night', 'The dam by lamplight'],
 ].filter(([k]) => $('shots').dataset.ready.split(' ').includes(k));
 const facts = [
   ['470 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],

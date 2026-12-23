@@ -111,7 +111,7 @@ pal = {'Deck': ('solid', (.52, .49, .43)), 'Floors': ('solid', (.52, .49, .43)),
 for k, (mat, c) in pal.items():
     for v, f, uv in made[k]:
         put(k, mat, (v + ([0, 0, .15] if k == 'Guide lines' else 0), f), c, smooth_n=False)
-sh, eave, frame = terminal.shell(4.0); put('Roof shell', 'solid', sh, (.50, .47, .41)); put('Roof eaves', 'solid', eave, (.62, .59, .52)); put('Skylight curbs', 'solid', frame, (.62, .59, .52), smooth_n=False)
+sh, eave, frame = terminal.shell(4.0); put('Roof shell', 'solid', sh, (.50, .47, .41)); put('Roof eaves', 'solid', eave, (.62, .59, .52)); put('Skylight curbs', 'solid', frame, (.62, .59, .52), smooth_n=False); put('Roof prows', 'solid', terminal.prow(), (.66, .64, .58))
 sv, kind = terminal.scales(); solid = {0: ('gloss', (.80, .79, .75)), 1: ('gloss', (.016, .036, .085)), 2: ('glass', (.6, .8, .8)), 3: ('solid', (.045, .095, .020))}
 for k, (mat, c) in solid.items():
     p = sv[kind == k].reshape(-1, 3); put(f'Scales {k}', mat, (p, np.arange(len(p)).reshape(-1, 6)), c, smooth_n=False)
