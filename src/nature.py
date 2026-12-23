@@ -1,13 +1,12 @@
 """Forest: procedural trees instanced over the basin, the mountains and the arms' gardens.
 
-Usage: python nature.py IN.blend OUT.blend [DENSITY 0-1]
+Usage: python nature.py IN.blend OUT.blend MOUNTAINS.npz [DENSITY]
 """
 import os, sys, math, time
 import numpy as np
 from scipy.spatial import cKDTree
-from landform import fbm, height, smooth, add_mesh, R_RING, W_RING
+from landform import fbm, terrace, smooth, add_mesh, exit_curve, R_RING, W_RING, LOW_Z
 from terminal import ARMS
-from airside import exit_curve
 
 
 def tree(seed, leaves, tall, wide, leaf, conic=0.0):
@@ -85,35 +84,34 @@ def species():
     return col
 
 
-def scatter(density):
-    """Where trees grow: spacing, clearings, slopes, and safety strips beside the pavement."""
+def scatter(density, mountains):
+    """Groves on the terraces, and trees rooted on the real carved faces of the mountains."""
     rng = np.random.default_rng(9)
-
-    def jitter(extent, gap):
-        g = np.arange(-extent, extent, gap)
-        x, y = np.meshgrid(g, g)
-        return x.ravel() + rng.uniform(-.5, .5, x.size) * gap, y.ravel() + rng.uniform(-.5, .5, x.size) * gap
-
-    k = 1 / math.sqrt(density)
-    near, far = jitter(2300, 9.5 * k), jitter(6800, 19 * k)
-    out = np.hypot(*far) > 2300; inn = np.hypot(*near) <= 2300
-    x, y = np.r_[near[0][inn], far[0][out]], np.r_[near[1][inn], far[1][out]]
-    r = np.hypot(x, y)
-    e = 3.0
-    z = height(x, y)
-    slope = np.hypot(height(x + e, y) - z, height(x, y + e) - z) / e
-    ok = (z > -4.6) & (slope < 1.9) & (rng.random(len(x)) > smooth(.9, 1.9, slope) * .75)
-    ok &= np.abs(r - R_RING) > W_RING / 2 + np.where(r < R_RING, 34, 120)
-    ok &= (fbm(x, y, 210, 4, 31) + .10 * smooth(1700, 2500, r) > .455)       # glades
+    gap = 8.0 / math.sqrt(density)                              # terraces: groves, never in the water
+    g = np.arange(-1420, 1420, gap); x, y = np.meshgrid(g, g)
+    x, y = (q.ravel() + rng.uniform(-.5, .5, q.size) * gap for q in (x, y))
+    r = np.hypot(x, y); k = (r > 830) & (r < 1398); x, y, r = x[k], y[k], r[k]
+    z, level = terrace(x, y)
+    ok = (z > -5.2) & ~np.isfinite(level)
+    ok &= (fbm(x, y, 170, 4, 31) > .50) | (rng.random(len(x)) < .10)
     path = np.concatenate([exit_curve(i)[0] for i in range(ARMS)])
-    ok &= cKDTree(path).query(np.c_[x, y], workers=-1)[0] > 38
-    x, y, z, r = x[ok], y[ok], z[ok], r[ok]
-    n = len(x)
-    group = fbm(x, y, 160, 3, 33)
+    ok &= cKDTree(path).query(np.stack([x, y], -1), workers=-1)[0] > 30
+    p1 = np.stack([x, y, z - .3], -1)[ok]; s1 = rng.uniform(.45, 1.0, len(p1))
+    d = np.load(mountains); v, f, n = d['v'], d['f'], d['n']
+    c = v[f[:, 0]]; area = np.linalg.norm(np.cross(v[f[:, 2]] - c, v[f[:, 3]] - v[f[:, 1]]), axis=1) / 2
+    up, dist = n[f[:, 0], 2], np.hypot(c[:, 0], c[:, 1])
+    hold = smooth(.16, .62, up) * (.45 + .9 * smooth(.42, .58, fbm(c[:, 0], c[:, 1], 240, 4, 32)))   # cliffs keep a few
+    fade = np.interp(dist, [1700, 3200, 5200, 8000], [1 / 80, 1 / 130, 1 / 330, 0])
+    want = area * hold * fade * density * (c[:, 2] > LOW_Z + 1.5)
+    m = rng.poisson(want); i = np.repeat(np.arange(len(f)), m)
+    w = rng.dirichlet((1, 1, 1, 1), len(i))[..., None]
+    p2 = (v[f[i]] * w).sum(1) - [0, 0, .8]; s2 = rng.uniform(.55, 1.25, len(p2)) * np.interp(dist[i], [1800, 5000], [.95, 1.6])
+    s2 *= .55 + .45 * smooth(.2, .6, up[i])                     # stunted on steep rock
+    p, size = np.concatenate([p1, p2]), np.r_[s1, s2]
+    group = fbm(p[:, 0], p[:, 1], 160, 3, 33)
     kind = np.where(group < .44, 0, np.where(group < .54, 1, 2))
-    kind[rng.random(n) < .06] = 3                               # a scatter of gold
-    size = rng.uniform(.65, 1.25, n) * np.where(r > 2300, 1.35, 1)
-    return np.stack([x, y, z - .3], -1), kind, size, rng.uniform(0, 2 * math.pi, n)
+    kind[rng.random(len(p)) < .06] = 3                          # a scatter of gold
+    return p, kind, size, rng.uniform(0, 2 * math.pi, len(p))
 
 
 def instance(name, pts, kind, size, turn, col):
@@ -148,7 +146,10 @@ if __name__ == '__main__':
     import bpy
     t = time.time()
     bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1]))
-    p, k, s, a = scatter(float(sys.argv[3]) if len(sys.argv) > 3 else 1.0)
+    p, k, s, a = scatter(float(sys.argv[4]) if len(sys.argv) > 4 else 1.0, sys.argv[3])
     instance('Forest', p, k, s, a, species())
+    from dam import ledge_spots
+    from hall import garden
+    garden(ledge_spots(), 'Dam ledge trees', .25, .62)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(sys.argv[2]), compress=False)
     print(f'{len(p):,} trees, by species {np.bincount(k).tolist()}, {time.time() - t:.1f}s')

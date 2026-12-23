@@ -7,6 +7,7 @@ import numpy as np
 from landform import add_mesh, principled, sweep, fbm
 from terminal import ARMS, R_HUB, R_EYE, seeds, roof, arm_angle
 from airside import merge, ribbon
+from flow import falling_water
 
 POOL_Z, R_PIT = -18.0, 40.0
 SECTOR = 2 * math.pi / ARMS
@@ -72,32 +73,10 @@ def terraces():
     return merge(stone), merge(soil), merge(strip), np.concatenate(spots)
 
 
-def fall_material():
-    """Falling water: clear at the lip, breaking into bright aerated strands on the way down."""
-    import bpy
-    m = bpy.data.materials.new('Falling water'); m.use_nodes = True
-    t = m.node_tree; N, L = t.nodes.new, t.links.new
-    geo, scale, n1 = N('ShaderNodeNewGeometry'), N('ShaderNodeMapping'), N('ShaderNodeTexNoise')
-    scale.inputs['Scale'].default_value = (2.6, 2.6, .055)
-    n1.inputs['Scale'].default_value = 1.0; n1.inputs['Detail'].default_value = 7; n1.inputs['Roughness'].default_value = .68
-    L(geo.outputs['Position'], scale.inputs[0]); L(scale.outputs[0], n1.inputs['Vector'])
-    ramp = N('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position = .44; ramp.color_ramp.elements[1].position = .66
-    L(n1.outputs[0], ramp.inputs[0])
-    clear, white, trans, gloss = N('ShaderNodeBsdfTransparent'), N('ShaderNodeBsdfDiffuse'), N('ShaderNodeBsdfTranslucent'), N('ShaderNodeBsdfGlossy')
-    white.inputs[0].default_value = trans.inputs[0].default_value = (.90, .95, .97, 1); gloss.inputs['Roughness'].default_value = .12
-    a, b, c = (N('ShaderNodeMixShader') for _ in range(3))
-    a.inputs[0].default_value = .55; b.inputs[0].default_value = .15
-    L(white.outputs[0], a.inputs[1]); L(trans.outputs[0], a.inputs[2])
-    L(a.outputs[0], b.inputs[1]); L(gloss.outputs[0], b.inputs[2])
-    L(ramp.outputs[0], c.inputs[0]); L(clear.outputs[0], c.inputs[1]); L(b.outputs[0], c.inputs[2])
-    L(c.outputs[0], t.nodes['Material Output'].inputs[0])
-    return m
-
-
 def waterfall():
     """Three nested sheets, narrowing as the water speeds up."""
     top = float(roof(np.array([R_EYE + 1.]), np.array([0.]))[0][0]) - .4
-    parts, na, nz = [], 900, 160
+    parts, uvs, na, nz = [], [], 900, 160
     for s in range(3):
         a, u = np.meshgrid(np.linspace(0, 2 * math.pi, na), np.linspace(0, 1, nz), indexing='ij')
         z = top + (POOL_Z - top) * u ** 1.15
@@ -106,7 +85,8 @@ def waterfall():
         v = np.stack([r * np.cos(a), r * np.sin(a), z], -1).reshape(-1, 3)
         i = np.arange(na * nz).reshape(na, nz)
         parts.append((v, np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)))
-    return merge(parts), top
+        uvs.append(np.stack([a * R_EYE + 200 * s, top - z], -1).reshape(-1, 2))
+    return merge(parts), np.concatenate(uvs), top
 
 
 def spray():
@@ -119,16 +99,16 @@ def spray():
     return tubes(p, p - np.c_[0 * a, 0 * a, rng.uniform(.15, 1.3, n)], rng.uniform(.012, .04, n), 4)
 
 
-def garden(spots):
+def garden(spots, name='Terrace trees', small=.28, big=.68):
     """Terrace planting, using the forest's tree models at a smaller size."""
     import bpy
     rng = np.random.default_rng(12); n = len(spots)
-    me = bpy.data.meshes.new('Terrace trees'); me.vertices.add(n); me.vertices.foreach_set('co', spots.astype(np.float32).ravel())
-    vals = (('kind', 'INT', rng.choice([0, 1, 1, 0, 3], n).astype(np.int32)), ('size', 'FLOAT', rng.uniform(.28, .68, n).astype(np.float32)),
+    me = bpy.data.meshes.new(name); me.vertices.add(n); me.vertices.foreach_set('co', spots.astype(np.float32).ravel())
+    vals = (('kind', 'INT', rng.choice([0, 1, 1, 0, 3], n).astype(np.int32)), ('size', 'FLOAT', rng.uniform(small, big, n).astype(np.float32)),
             ('turn', 'FLOAT', rng.uniform(0, 6.28, n).astype(np.float32)))
     for a, t, v in vals:
         me.attributes.new(a, t, 'POINT').data.foreach_set('value', v)
-    ob = bpy.data.objects.new('Terrace trees', me); bpy.context.scene.collection.objects.link(ob)
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     ob.modifiers.new('Instances', 'NODES').node_group = bpy.data.node_groups['Forest']
 
 
@@ -149,9 +129,8 @@ def build():
     wall = [ribbon(d(R_PIT), d(R_PIT + 1.2), z + 3.4, z) for z in (POOL_Z - .5, -12.0, -6.0, -3.2)]
     add_mesh('Pit walls', *merge(wall), stone, False)
     add_mesh('Pit lights', *merge([ribbon(d(R_PIT + .1), d(R_PIT + .5), z) for z in (-14.9, -8.4)]), warm, False)
-    fall, top = waterfall()
-    water = fall_material()
-    add_mesh('Waterfall', *fall, water); add_mesh('Spray', *spray(), principled('Droplets', (.92, .96, .98), .1)[0])
+    fall, uv, top = waterfall()
+    add_mesh('Waterfall', *fall, falling_water('Hall water', 2.4, .055, .42), True, uv); add_mesh('Spray', *spray(), principled('Droplets', (.92, .96, .98), .1)[0])
     return len(beams[1]) // 4, top - POOL_Z
 
 

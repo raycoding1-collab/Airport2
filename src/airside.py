@@ -5,7 +5,7 @@ Each arm has an apron on its trailing side and open water on the other.
 """
 import os, sys, math, time
 import numpy as np
-from landform import add_mesh, principled, arch_glass, sweep, smooth, R_RING, W_RING
+from landform import add_mesh, principled, arch_glass, sweep, smooth, exit_curve
 from terminal import ARMS, R_HUB, R_TIP, EAVE, arm_angle, roof
 
 R_TAXI0, R_TAXI1 = 700.0, 762.0
@@ -66,19 +66,6 @@ def merge(parts):
     return np.concatenate(vs), np.concatenate(fs)
 
 
-def exit_curve(k, n=90):
-    """Taxiway leaving the runway along its tangent and curling in to the taxi ring."""
-    a1 = k * 2 * math.pi / ARMS + math.radians(8)
-    a0, r0, r1 = a1 + math.radians(62), R_TAXI1 - 6, R_RING - W_RING / 2 + 12
-    u = lambda a: np.array([math.cos(a), math.sin(a)])
-    w = lambda a: np.array([-math.sin(a), math.cos(a)])
-    p = [r1 * u(a1), r1 * u(a1) + 620 * w(a1), r0 * u(a0) + 330 * u(a0) - 120 * w(a0), r0 * u(a0)]
-    t = np.linspace(0, 1, n)[:, None]
-    c = (1 - t) ** 3 * p[0] + 3 * t * (1 - t) ** 2 * p[1] + 3 * t * t * (1 - t) * p[2] + t ** 3 * p[3]
-    g = np.gradient(c, axis=0); g /= np.linalg.norm(g, axis=1, keepdims=True)
-    return c, np.stack([-g[:, 1], g[:, 0]], -1)
-
-
 def build():
     concrete = principled('Apron', (.30, .30, .29), .75)[0]
     asphalt = principled('Taxiway', (.075, .077, .080), .8)[0]
@@ -111,9 +98,9 @@ def build():
                 q, w = place(rf, side * np.maximum(hf - 5, .3), k), place(rf, side * np.maximum(hf - 26, .1), k)
                 floors.append(ribbon(q, w, DECK + level + .7, DECK + level))
                 glow.append(ribbon(place(rf, side * np.maximum(hf - 6, .3), k), place(rf, side * np.maximum(hf - 7.2, .2), k), DECK + level - .06))
-        c, m = exit_curve(k)
-        taxi.append(ribbon(c - 16 * m, c + 16 * m, .55, -9))
-        line.append(ribbon(c - .4 * m, c + .4 * m, .62))
+        c, m, zc = exit_curve(k)
+        taxi.append(ribbon(c - 16 * m, c + 16 * m, zc, zc - 1.8))
+        line.append(ribbon(c - .4 * m, c + .4 * m, zc + .07))
     ring = disc(R_HUB - 7)
     free = np.ones(len(ring), bool)
     a = np.arctan2(ring[:, 1], ring[:, 0])

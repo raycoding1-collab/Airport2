@@ -6,8 +6,8 @@ Models point along +X, wheels at z = 0. Traffic runs anticlockwise, the way the 
 import os, sys, math, time
 import numpy as np
 from scipy.interpolate import PchipInterpolator as Pchip
-from landform import add_mesh, principled, ring_profile, R_RING, W_RING, BANK_MAX
-from airside import merge, place, arm_half, exit_curve, R_TAXI0, R_TAXI1
+from landform import add_mesh, principled, ring_profile, R_RING, W_RING, RING_Z, BANK_MAX, exit_curve
+from airside import merge, place, arm_half, R_TAXI0, R_TAXI1
 from terminal import ARMS, R_HUB
 from hall import tubes
 
@@ -156,11 +156,11 @@ def build():
         a = math.radians(deg); rt = (R_TAXI0 + R_TAXI1) / 2
         put(kind, (rt * math.cos(a), rt * math.sin(a), .55), a + math.pi / 2); count += 1
     for j, s in ((3, 40), (5, 55)):                             # leaving the runway
-        c, _ = exit_curve(j); g = c[s + 1] - c[s]
-        put(bwb, (*c[s], .62), math.atan2(g[1], g[0])); count += 1
+        c, _, zc = exit_curve(j); g = c[s + 1] - c[s]
+        put(bwb, (*c[s], zc[s] + .07), math.atan2(g[1], g[0])); count += 1
     for deg, s, up, pitch in ((236, .50, 0, 0), (118, .62, 0, 2), (205, .55, 26, 5), (292, .7, 75, 9)):   # on and over the ring
         a, rr = math.radians(deg), R_RING - W_RING / 2 + s * W_RING
-        put(bwb, (rr * math.cos(a), rr * math.sin(a), float(ring_profile(s)) + .1 + up), a + math.pi / 2,
+        put(bwb, (rr * math.cos(a), rr * math.sin(a), RING_Z + float(ring_profile(s)) + .1 + up), a + math.pi / 2,
             -math.atan(math.tan(BANK_MAX) * s) , math.radians(pitch)); count += 1
     return count
 
