@@ -9,13 +9,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shots = [
   ['edge', 'The plateau at sunrise'], ['sunward', 'Sunbeams through the eastern gap'], ['hall', 'The hall, beneath the fall'],
   ['gates', 'Gates on the lake'], ['canyon', 'Between two arms'], ['halo', 'Level with the Halo'],
-  ['dusk', 'Blue hour'], ['ring', 'The runway on the crest'], ['night', 'The dam by lamplight'], ['concourse', 'Inside an arm'],
-];
+  ['dusk', 'Blue hour'], ['ring', 'The runway on the crest'], ['night', 'The dam by lamplight'], ['concourse', 'A garden arm'],
+].filter(([k]) => $('shots').dataset.ready.split(' ').includes(k));
 const facts = [
-  ['470 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],
-  ['9.4 km', 'around the runway centreline'], ['17.6°', 'steepest bank, at the outer edge'],
-  ['141 m', 'fall of the water veil under the Halo'], ['91', 'spillways, each dropping about 85 m'],
-  ['0.43 km²', 'of ground covered by one continuous roof'], ['1.6 km²', 'of water terraces between runway and lake'],
+  ['470 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],
+  ['9.4 km', 'around the runway centreline'], ['17.6°', 'steepest bank, at the outer edge'],
+  ['141 m', 'fall of the water veil under the Halo'], ['91', 'spillways, each dropping about 85 m'],
+  ['0.43 km²', 'of ground covered by one continuous roof'], ['1.6 km²', 'of water terraces between runway and lake'],
 ];
 $('facts').innerHTML = facts.map(([n, t]) => `<div><strong>${n}</strong>${t}</div>`).join('');
 $('shots').innerHTML = shots.map(([k, t]) => `<button data-k="${k}"><img loading="lazy" src="img/${k}-1600.jpg" alt="${t}"><span>${t}</span></button>`).join('');

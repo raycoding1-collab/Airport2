@@ -45,7 +45,7 @@ button,input{font:inherit}button{min-height:44px;cursor:pointer}
 .loops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:32px}
 .src{font-size:15px;opacity:.85}
 #facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 24px;margin:32px 0 34px}
-#facts div{border-top:2px solid currentColor;padding-top:12px}
+#facts div{text-wrap:balance;border-top:2px solid currentColor;padding-top:12px}
 #facts strong{display:block;font-size:clamp(30px,4vw,46px);line-height:1;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
 #facts div:first-child strong{color:var(--red)}
 footer.band{padding-block:28px;border-top:1px solid #ffffff30}footer p{margin:0}
