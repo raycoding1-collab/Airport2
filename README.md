@@ -30,7 +30,8 @@ Open `cloudwater.blend` in Blender 5.2 or newer. Older versions cannot rebuild i
 - Rendering a view needs about 9 GB of memory.
 - The 4K images get their mist, sunbeams and brightness afterwards from `src/mist.py`, so a plain render looks clearer, and
   darker indoors. To match them, set Exposure under Render > Color Management to 1.2 for the hall or 1.4 for the garden arm.
-- For dusk, hide `Sun` from renders, choose `dusk.exr` as the image in the World's Environment Texture, and set Exposure to 1.7.
+- For dusk, hide `Sun` from renders, choose `dusk.exr` as the image in the World's Environment Texture, and set Exposure to 1.7
+  (1.9 for the lamplit dam). The images also use six times the Emission Strength on the `Arcade light` material.
 - Trees and hanging plants have fewer leaves than in the 4K images, to keep the file under GitHub's size limit.
 
 ## Build it
