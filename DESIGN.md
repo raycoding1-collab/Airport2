@@ -47,9 +47,9 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 
 - [x] 1. Sky: `src/sky.py` works at 1536 px. Still to do: final 8K render, crisper cloud detail, warmer light
 - [x] 2. Terrain: `src/landform.py` (karst, basin, lake, ring runway banked 0-17.6 deg). Cliff greenery and valley mist come with step 5
-- [ ] 3. Terminal: hub roof, oculus funnel, six arms, scales, glazing, columns
-- [ ] 4. Water: central vortex, canyon falls, lake surface, mist
-- [ ] 5. Nature: procedural trees, planting, terraces
+- [x] 3. Terminal: `src/terminal.py`, `src/airside.py`. Works. To refine: eave edges, more pearl-to-solar contrast
+- [ ] 4. Water: central fall done in `src/hall.py`. Still to do: canyon falls from the arm eaves, mist at the pool and over the lake
+- [ ] 5. Nature: `src/nature.py` forest and terrace trees done. Still to do: greener cliffs, shrubs and trailing plants on terrace walls, ground cover, valley mist
 - [ ] 6. Life: blended-wing and conventional aircraft, jet bridges, people, vehicles
 - [ ] 7. Low-resolution camera and lighting tests, then refine
 - [ ] 8. Final 4K stills: aerial hero, vortex hall, water canyon, gates, ring landing, dusk
@@ -57,7 +57,18 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 
 ## How to work on it
 
-- Build the site: `python src/landform.py OUT.blend SKY.exr` (about 10 s)
-- Check a view: `python src/preview.py SCENE.blend OUT.png hero|ring|plan` (about 10 s)
+Run in order, each reading the previous file (whole chain about 15 s):
+
+    python src/sky.py OUT 1536                      # sky, about 15 s; only when the light changes
+    python src/landform.py site.blend OUT.exr
+    python src/terminal.py site.blend a1.blend
+    python src/airside.py a1.blend a2.blend
+    python src/nature.py a2.blend a3.blend 0.5      # last value is forest density; use 1.0 for finals
+    python src/hall.py a3.blend a4.blend
+    python src/preview.py a4.blend view.png hero|ring|plan|roof|hall 720 14
+
 - Terminal roof method: one height field, a smooth union of the hub and six spiral arms, so
-  there are no seams. Scales are placed on it by golden angle, about 4.5 m apart.
+  there are no seams. Scales and roof beams share the same golden-angle points.
+- The sun is at azimuth 60, elevation 9. The hall camera at 245 degrees looks into it, through the fall.
+- Hall view to improve: plain floor needs stone pattern and reflections, walls need planting,
+  scene needs people and walkways, and the space needs mist for light shafts.
