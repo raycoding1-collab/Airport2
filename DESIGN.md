@@ -44,7 +44,7 @@ Measured from the model:
 | Water terraces | 1.63 km² under water |
 | Halo and veil | Halo at 204 m; veil 141 m tall, 37 m radius at the waist |
 | Fall inside the hall | 57 m through a 34 m wide oculus |
-| Roof | 0.43 km² of ground covered, about 26,300 tiles |
+| Roof | 0.50 km² of ground covered, about 26,300 tiles |
 | In the scene | about 516,000 trees, 5,850 people, 39 aircraft, 29 stands |
 
 Calculated:

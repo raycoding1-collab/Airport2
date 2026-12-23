@@ -10,12 +10,13 @@ A 3D model of an imagined airport on a circular dam, made entirely by the script
 Needs Python 3.13 with the packages below and about 15 GB of memory. No GPU required.
 
 ```sh
-pip install bpy==5.2.6 numpy scipy numba pillow OpenEXR
+pip install bpy==5.2.6 numpy scipy numba pillow OpenEXR zstandard
 mkdir -p work
 python src/sky.py "$PWD/work/sky"  8192 13  60 .60 1    # morning sky, writes work/sky.exr
 python src/sky.py "$PWD/work/dusk" 8192 0.4 60 .58 1    # dusk sky
 src/build.sh "$PWD/work" "$PWD/work/sky.exr" 1.0        # writes work/airport.blend
 src/finals.sh "$PWD/work" "$PWD/work/out" 3840          # all 4K views, resumable
+python src/slim.py work/airport.blend cloudwater.blend .2 work/dusk.exr   # compact copy, about 100 MB
 ```
 
 Use a forest density of `0.4` instead of `1.0` for quick tests. `work/airport.blend` opens in Blender 5.2.
@@ -49,4 +50,5 @@ Save the two sprite sheets as `site/trees.webp` and `site/people.webp`, copy `vi
 | `arms.py`, `shore.py` | Stream gardens in the arms, lake promenade |
 | `aircraft.py`, `life.py` | Aircraft, people, vehicles, lamps, markings |
 | `render.py`, `mist.py`, `finals.sh` | Final images |
+| `slim.py` | Compact scene file: stores points and rebuilds the surfaces with Geometry Nodes |
 | `web_export.py`, `viewer/` | Browser version |
