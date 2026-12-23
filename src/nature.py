@@ -1,0 +1,154 @@
+"""Forest: procedural trees instanced over the basin, the mountains and the arms' gardens.
+
+Usage: python nature.py IN.blend OUT.blend [DENSITY 0-1]
+"""
+import os, sys, math, time
+import numpy as np
+from scipy.spatial import cKDTree
+from landform import fbm, height, smooth, add_mesh, R_RING, W_RING
+from terminal import ARMS
+from airside import exit_curve
+
+
+def tree(seed, leaves, tall, wide, leaf, conic=0.0):
+    """One tree: tapered trunk, limbs, and leaves gathered in clumps. Returns wood and leaf quads."""
+    rng = np.random.default_rng(seed)
+    wood = []
+
+    def limb(p, q, r0, r1, sides=6):
+        d = (q - p) / np.linalg.norm(q - p)
+        a = np.cross(d, [.3, .9, .1]); a /= np.linalg.norm(a); b = np.cross(d, a)
+        t = np.arange(sides) / sides * 2 * math.pi
+        c = np.cos(t)[:, None] * a + np.sin(t)[:, None] * b
+        v = np.r_[p + c * r0, q + c * r1]
+        i = np.arange(sides); j = (i + 1) % sides
+        wood.append((v, np.stack([i, j, j + sides, i + sides], -1)))
+
+    m = 15
+    top = np.array([rng.normal(0, .04), rng.normal(0, .04), .78]) * tall
+    limb(np.zeros(3), top, .022 * tall, .006 * tall, 8)
+    f = rng.uniform(0, 1, m) ** .8
+    a = np.arange(m) * 2.39996 + rng.normal(0, .3, m)
+    spread = wide * np.sqrt(np.clip(1 - (1.7 * f - .75) ** 2 * .75, .1, 1)) * (1 - conic * f) * rng.uniform(.45, .85, m)
+    c = np.stack([spread * np.cos(a), spread * np.sin(a), (.36 + .56 * f) * tall], -1)
+    rad = wide * rng.uniform(.34, .52, m) * (1 - .55 * conic * f)
+    for p in c:
+        limb(top * np.clip(p[2] / tall - .12, .2, .95) / .78, p, .008 * tall, .002 * tall, 5)
+    k = rng.integers(0, m, leaves)
+    d = rng.normal(size=(leaves, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    d[:, 2] = np.where(d[:, 2] < -.3, -d[:, 2], d[:, 2])        # leaves crowd the lit side
+    pos = c[k] + d * rad[k][:, None] * np.array([1, 1, .72]) * rng.uniform(.62, 1.05, (leaves, 1))
+    n = d + rng.normal(0, .55, (leaves, 3)); n /= np.linalg.norm(n, axis=1, keepdims=True)
+    u = np.cross(n, rng.normal(size=(leaves, 3))); u /= np.linalg.norm(u, axis=1, keepdims=True)
+    w = np.cross(n, u); s = leaf * rng.uniform(.6, 1.25, (leaves, 1))
+    lv = np.stack([pos - u * s, pos + w * s * .55, pos + u * s, pos - w * s * .55], 1).reshape(-1, 3)
+    vs, fs, o = [], [], 0
+    for v, q in wood:
+        vs.append(v); fs.append(q + o); o += len(v)
+    nw = sum(len(q) for q in fs)
+    return np.concatenate(vs + [lv]), np.concatenate(fs + [np.arange(4 * leaves).reshape(-1, 4) + o]), nw
+
+
+def leaf_material(name, dark, light):
+    import bpy
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    t = m.node_tree; N, L = t.nodes.new, t.links.new
+    b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .55
+    info, ramp = N('ShaderNodeObjectInfo'), N('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = (*dark, 1); ramp.color_ramp.elements[1].color = (*light, 1)
+    L(info.outputs['Random'], ramp.inputs[0]); L(ramp.outputs[0], b.inputs['Base Color'])
+    tr, mix = N('ShaderNodeBsdfTranslucent'), N('ShaderNodeMixShader')
+    gain = N('ShaderNodeMix'); gain.data_type = 'RGBA'; gain.blend_type = 'MULTIPLY'
+    gain.inputs[0].default_value = 1; gain.inputs[7].default_value = (1.5, 1.7, .5, 1)
+    L(ramp.outputs[0], gain.inputs[6]); L(gain.outputs[2], tr.inputs[0]); mix.inputs[0].default_value = .38
+    L(b.outputs[0], mix.inputs[1]); L(tr.outputs[0], mix.inputs[2])
+    L(mix.outputs[0], t.nodes['Material Output'].inputs[0])
+    return m
+
+
+def species():
+    """Tree models, kept in a hidden collection for instancing."""
+    import bpy
+    from landform import principled
+    bark = principled('Bark', (.10, .075, .05), .95)[0]
+    kinds = (('Camphor', (.018, .045, .010), (.060, .105, .020), 14, 6.2, 0), ('Banyan', (.022, .055, .012), (.085, .120, .022), 12, 7.4, 0),
+             ('Fir', (.010, .030, .012), (.028, .060, .020), 17, 3.9, .85), ('Ginkgo', (.10, .10, .012), (.30, .19, .015), 13, 4.6, .3))
+    col = bpy.data.collections.new('Trees'); bpy.context.scene.collection.children.link(col)
+    for i, (name, dark, light, tall, wide, conic) in enumerate(kinds):
+        v, f, nw = tree(40 + i, 2600, tall, wide, .62, conic)
+        ob = add_mesh(f'{i} {name}', v, f, bark, False)
+        ob.data.materials.append(leaf_material(name, dark, light))
+        mi = np.zeros(len(ob.data.polygons), np.int32); mi[nw:] = 1
+        ob.data.polygons.foreach_set('material_index', mi)
+        bpy.context.scene.collection.objects.unlink(ob); col.objects.link(ob)
+    bpy.context.view_layer.layer_collection.children['Trees'].exclude = True
+    return col
+
+
+def scatter(density):
+    """Where trees grow: spacing, clearings, slopes, and safety strips beside the pavement."""
+    rng = np.random.default_rng(9)
+
+    def jitter(extent, gap):
+        g = np.arange(-extent, extent, gap)
+        x, y = np.meshgrid(g, g)
+        return x.ravel() + rng.uniform(-.5, .5, x.size) * gap, y.ravel() + rng.uniform(-.5, .5, x.size) * gap
+
+    k = 1 / math.sqrt(density)
+    near, far = jitter(2300, 9.5 * k), jitter(6800, 19 * k)
+    out = np.hypot(*far) > 2300; inn = np.hypot(*near) <= 2300
+    x, y = np.r_[near[0][inn], far[0][out]], np.r_[near[1][inn], far[1][out]]
+    r = np.hypot(x, y)
+    e = 3.0
+    z = height(x, y)
+    slope = np.hypot(height(x + e, y) - z, height(x, y + e) - z) / e
+    ok = (z > -4.6) & (slope < 1.9) & (rng.random(len(x)) > smooth(.9, 1.9, slope) * .75)
+    ok &= np.abs(r - R_RING) > W_RING / 2 + np.where(r < R_RING, 34, 120)
+    ok &= (fbm(x, y, 210, 4, 31) + .10 * smooth(1700, 2500, r) > .455)       # glades
+    path = np.concatenate([exit_curve(i)[0] for i in range(ARMS)])
+    ok &= cKDTree(path).query(np.c_[x, y], workers=-1)[0] > 38
+    x, y, z, r = x[ok], y[ok], z[ok], r[ok]
+    n = len(x)
+    group = fbm(x, y, 160, 3, 33)
+    kind = np.where(group < .44, 0, np.where(group < .54, 1, 2))
+    kind[rng.random(n) < .06] = 3                               # a scatter of gold
+    size = rng.uniform(.65, 1.25, n) * np.where(r > 2300, 1.35, 1)
+    return np.stack([x, y, z - .3], -1), kind, size, rng.uniform(0, 2 * math.pi, n)
+
+
+def instance(name, pts, kind, size, turn, col):
+    import bpy
+    me = bpy.data.meshes.new(name); me.vertices.add(len(pts))
+    me.vertices.foreach_set('co', pts.astype(np.float32).ravel())
+    for a, t, val in (('kind', 'INT', kind.astype(np.int32)), ('size', 'FLOAT', size.astype(np.float32)), ('turn', 'FLOAT', turn.astype(np.float32))):
+        me.attributes.new(a, t, 'POINT').data.foreach_set('value', val)
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    g = bpy.data.node_groups.new(name, 'GeometryNodeTree')
+    g.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    g.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    N, L = g.nodes.new, g.links.new
+
+    def attr(a, t):
+        n = N('GeometryNodeInputNamedAttribute'); n.data_type = t; n.inputs[0].default_value = a
+        return n.outputs[0]
+
+    src = N('GeometryNodeCollectionInfo'); src.inputs[0].default_value = col
+    src.inputs['Separate Children'].default_value = True
+    inst, xyz = N('GeometryNodeInstanceOnPoints'), N('ShaderNodeCombineXYZ')
+    inst.inputs['Pick Instance'].default_value = True
+    L(attr('turn', 'FLOAT'), xyz.inputs[2]); L(xyz.outputs[0], inst.inputs['Rotation'])
+    L(N('NodeGroupInput').outputs[0], inst.inputs['Points']); L(src.outputs[0], inst.inputs['Instance'])
+    L(attr('kind', 'INT'), inst.inputs['Instance Index']); L(attr('size', 'FLOAT'), inst.inputs['Scale'])
+    L(inst.outputs[0], N('NodeGroupOutput').inputs[0])
+    ob.modifiers.new('Instances', 'NODES').node_group = g
+    return ob
+
+
+if __name__ == '__main__':
+    import bpy
+    t = time.time()
+    bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1]))
+    p, k, s, a = scatter(float(sys.argv[3]) if len(sys.argv) > 3 else 1.0)
+    instance('Forest', p, k, s, a, species())
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(sys.argv[2]), compress=False)
+    print(f'{len(p):,} trees, by species {np.bincount(k).tolist()}, {time.time() - t:.1f}s')

@@ -69,7 +69,7 @@ def height(x, y):
     k = karst(x, y)
     cracks = 58 * (fbm(x, y, 120, 5, 22, True) - .55) * np.clip(k / 160, 0, 1)
     z = hills + k + cracks
-    z += 5 * (fbm(x, y, 260, 4, 23) - .5) * smooth(980, 1080, r) * (1 - smooth(1330, 1400, r))
+    z += 5 * (fbm(x, y, 260, 4, 23) - 1.0) * smooth(980, 1080, r) * (1 - smooth(1330, 1400, r))
     a = np.arctan2(y, x)                                        # inner moat lake, shoreline with six bays
     shore = 890 + 55 * np.sin(6 * a + r / 170) + 40 * (fbm(x, y, 300, 3, 24) - .5)
     z -= 14 * (1 - smooth(shore - 45, shore + 12, r))
