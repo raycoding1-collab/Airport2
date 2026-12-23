@@ -5,6 +5,7 @@
 Path tracing all of the film's roughly 1,700 frames on a four-core machine would take days, and still be noisy. So Blender renders a
 key frame every 2 to 6 frames, and the frames between are built from their depth: each pixel is a point in the world,
 moved with whatever it belongs to (water, train, aircraft, walker) and seen from the new camera.
+Reflections in the lake and the river are followed to the thing they show, so they move like a mirror image and not like paint.
 
 | File | Does |
 |---|---|

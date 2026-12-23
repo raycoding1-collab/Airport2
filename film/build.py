@@ -66,19 +66,21 @@ def lit(z, cam, t):
 
 def load(path, W, H):
     import OpenEXR
-    from warp import pack, rough, squeeze
+    from warp import pack, rough, squeeze, mirror
+    from landform import LAKE_Z, LOW_Z
     with OpenEXR.File(path + '.exr', separate_channels=True) as f:
         c = {k: v for part in f.parts for k, v in ((n, ch.pixels) for n, ch in part.channels.items())}
     pick = lambda e: next(v for k, v in c.items() if k.endswith(e))
     z = next(v for k, v in c.items() if 'Depth' in k or k.endswith('.Z')).astype(np.float32); m = json.load(open(path + '.json')); idx = next((v for k, v in c.items() if 'Object Index' in k or 'IndexOB' in k), z * 0)
     ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); soft = np.empty_like(z); rough(z, soft); jj, ii = np.nonzero(ids)
+    glass = np.empty_like(z); mirror(np.where(np.isfinite(z), z, 1e9).astype(np.float32), cam, np.array([LAKE_Z - .03, LOW_Z - .03]), np.array([LAKE_Z + .03, LOW_Z + .03]), glass)
     u = (2 * (ii + .5) / m['w'] - 1) * m['tan']; v = (1 - 2 * (jj + .5) / m['h']) * m['tan'] * m['h'] / m['w']
     pos = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[jj, ii][:, None].astype(float)
     x = np.stack([pick('Combined.' + k) for k in 'RGB'], -1).astype(np.float32)
     for j, i in np.argwhere(~np.isfinite(x).all(-1))[:20000]:         # not a number: take the pixels around it
         q = x[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3].reshape(-1, 3); q = q[np.isfinite(q).all(1)]; x[j, i] = np.median(q, 0) if len(q) else 0
     x *= np.minimum(1, 60 / np.maximum(x.max(-1, keepdims=True), 60))    # the sun on water is beyond any screen
-    return dict(soft=soft, rgb=squeeze(x), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
+    return dict(soft=soft, glass=glass, rgb=squeeze(x), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
 
 
 class Shot:

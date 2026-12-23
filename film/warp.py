@@ -21,14 +21,54 @@ def pack(c, w, h):
     return np.concatenate([np.array(c['loc'], float), np.array(c['rot'], float).ravel(), [c['tan'], w, h]])
 
 
+@njit(parallel=True, cache=True)
+def mirror(depth, a, low, high, out):
+    """How far away the thing seen in still water is, along each pixel's view, as if behind a mirror. 0 where there is no water.
+    The reflected ray is followed across the picture until it passes behind something visible; the sky is infinitely far."""
+    h, w = depth.shape; ta = a[12]; tb = ta * h / w; raw = np.zeros((h, w), np.float32); out[:] = 0
+    for j in prange(h):
+        for i in range(w):
+            u = (2 * (i + .5) / w - 1) * ta; v = (1 - 2 * (j + .5) / h) * tb; d = depth[j, i]; z = a[9] * u + a[10] * v - a[11]
+            if d > 2e4 or z >= -1e-4: continue
+            L = a[2] + z * d; ok = False
+            for c in range(len(low)):
+                if low[c] < L < high[c]: ok = True
+            if not ok: continue
+            x = a[3] * u + a[4] * v - a[5]; y = a[6] * u + a[7] * v - a[8]; e = .15 * d / 100 + .05; far = 1e7; before = 0.
+            while e < 3e4:
+                X = x * (d + e); Y = y * (d + e); Z = z * d - z * e
+                f = -(a[5] * X + a[8] * Y + a[11] * Z)
+                if f <= .05: break
+                p = int((( a[3] * X + a[6] * Y + a[9] * Z) / f / ta + 1) * .5 * w); q = int((1 - (a[4] * X + a[7] * Y + a[10] * Z) / f / tb) * .5 * h)
+                if p < 0 or q < 0 or p >= w or q >= h: break
+                g = depth[q, p]
+                if g < f * .999 and g > before * .97 and g < 2e4 and abs(a[2] + (a[9] * (2 * (p + .5) / w - 1) * ta + a[10] * (1 - 2 * (q + .5) / h) * tb - a[11]) * g - L) > .05:
+                    far = d + e * (max(min((g - before) / max(f - before, 1e-6), 1.), 0.) * .04 + .96); break
+                before = f; e *= 1.04
+            raw[j, i] = 1 / far
+    r = 6                                                           # smooth, so ripples bend with the picture instead of tearing
+    for j in prange(h):
+        for i in range(w):
+            if raw[j, i] <= 0: continue
+            t = 0.; n = 0
+            for dy in range(-r, r + 1, 2):
+                for dx in range(-r, r + 1, 2):
+                    jj, ii = j + dy, i + dx
+                    if 0 <= jj < h and 0 <= ii < w and raw[jj, ii] > 0: t += raw[jj, ii]; n += 1
+            out[j, i] = n / t
+
+
 @njit(parallel=True, cache=True, fastmath=True)
-def carry(depth, a, b, out):
-    """Where every key pixel lands: x, y in the new image and its new depth. Sky keeps its direction only."""
+def carry(depth, glass, a, b, out):
+    """Where every key pixel lands: x, y in the new image and its new depth. Sky keeps its direction only.
+    What water shows moves like the mirrored thing (glass, from mirror) but stays at the depth of the water."""
     h, w = depth.shape; wa, ha, wb, hb = a[13], a[14], b[13], b[14]; ta, tb = a[12], b[12]
     for j in prange(h):
         for i in range(w):
             u = (2 * (i + .5) / wa - 1) * ta; v = (1 - 2 * (j + .5) / ha) * ta * ha / wa; d = depth[j, i]
             x = a[3] * u + a[4] * v - a[5]; y = a[6] * u + a[7] * v - a[8]; z = a[9] * u + a[10] * v - a[11]
+            wet = glass[j, i] > 0; level = a[2] + z * d - b[2]
+            if wet: d = glass[j, i]
             if d < FAR:
                 x = a[0] + x * d; y = a[1] + y * d; z = a[2] + z * d
                 x -= b[0]; y -= b[1]; z -= b[2]
@@ -37,6 +77,7 @@ def carry(depth, a, b, out):
                 out[j, i, 0] = -1e6; out[j, i, 1] = -1e6; out[j, i, 2] = 0; continue
             out[j, i, 0] = (p / f / tb + 1) * .5 * wb; out[j, i, 1] = (1 - q / f / (tb * hb / wb)) * .5 * hb
             out[j, i, 2] = f if d < FAR else 1e8
+            if wet: out[j, i, 2] = f * level / z if z < -1e-9 and level < 0 else 0
 
 
 @njit(cache=True)
@@ -227,7 +268,7 @@ class Warper:
     def one(self, key, cam, moved):
         """Colour and depth of one key seen from cam. moved: where the key's moving points are now."""
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32); leafy = np.zeros((H, W), np.float32)
-        carry(key['z'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
+        carry(key['z'], key['glass'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
         bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], key['soft'], self.land, self.near, self.far, self.scale, rgb, z, sure, leafy, self.src)
         return rgb, z, sure, leafy
 
