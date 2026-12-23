@@ -1,6 +1,6 @@
 """Procedural HDR sky: scattering atmosphere plus ray-marched volumetric clouds.
 
-Usage: python sky.py OUT_BASENAME WIDTH [SUN_ELEV_DEG] [SUN_AZIM_DEG] [COVERAGE]
+Usage: python sky.py OUT_BASENAME WIDTH [SUN_ELEV_DEG] [SUN_AZIM_DEG] [COVERAGE] [SEED]
 Writes OUT.exr (linear, equirectangular, Blender orientation) and OUT_preview.png.
 The sun disc is left out: a Blender sun lamp supplies it, at the same angles.
 """
@@ -70,9 +70,8 @@ def atmosphere(w, h, sun):
 
 
 @njit(parallel=True, cache=True)
-def worley(n, cells, seed):
-    np.random.seed(seed)
-    pts = np.random.random((cells, cells, cells, 3))
+def _worley(n, pts):
+    cells = pts.shape[0]
     out = np.zeros((n, n, n), np.float32)
     for x in prange(n):
         for y in range(n):
@@ -90,6 +89,11 @@ def worley(n, cells, seed):
     return out
 
 
+def worley(n, cells, seed):
+    # Points are drawn outside the compiled loop: random draws inside it change with the threads.
+    return _worley(n, np.random.default_rng(seed).random((cells,) * 3 + (3,)))
+
+
 def value_noise(n, cells, seed):
     """Tileable smooth noise by cubic upsampling of a periodic random grid."""
     from scipy.ndimage import zoom
@@ -99,11 +103,11 @@ def value_noise(n, cells, seed):
     return v[3 * k:3 * k + n, 3 * k:3 * k + n, 3 * k:3 * k + n]
 
 
-def noises():
+def noises(seed=0):
     n = 96
-    per = sum(value_noise(n, c, 10 + c) * a for c, a in ((4, .5), (8, .28), (16, .15), (32, .07)))
+    per = sum(value_noise(n, c, 1000 * seed + 10 + c) * a for c, a in ((4, .5), (8, .28), (16, .15), (32, .07)))
     per = (per - per.min()) / (per.max() - per.min())
-    wor = .6 * worley(n, 4, 1) + .28 * worley(n, 8, 2) + .12 * worley(n, 16, 3)
+    wor = .6 * worley(n, 4, 1 + 1000 * seed) + .28 * worley(n, 8, 2 + 1000 * seed) + .12 * worley(n, 16, 3)
     base = np.clip(.45 * per + .75 * wor - .12, 0, 1).astype(np.float32)
     det = (.6 * worley(n, 6, 4) + .3 * worley(n, 12, 5) + .1 * worley(n, 24, 6)).astype(np.float32)
     return base, det
@@ -212,7 +216,7 @@ def main():
     la, lb, lo = depth(RG + 2500.0, math.sin(e), 60)
     suncol = SUN * np.exp(-(BR * la + 1.1 * BM * lb + BO * lo))
     amb = sky[aw // 8:].mean((0, 1)) * 1.1
-    base, det = noises()
+    base, det = noises(int(sys.argv[6]) if len(sys.argv) > 6 else 0)
     cl = clouds(w, h, sun, suncol, amb, base, det, cov, 72)
     from scipy.ndimage import zoom
     if aw != w:

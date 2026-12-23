@@ -36,16 +36,35 @@ def falling_water(name, across=1.0, along=.05, cover=.45, fade=0.0):
 
 
 def foam_material():
-    """White water where a fall lands, breaking up over the river."""
+    """White water where a fall lands: dense at the foot, thinning to lace as it spreads. UV is across, outwards."""
     import bpy
     m = bpy.data.materials.new('Foam'); m.use_nodes = True
     t = m.node_tree; N, L = t.nodes.new, t.links.new
-    geo, n, ramp = N('ShaderNodeNewGeometry'), N('ShaderNodeTexNoise'), N('ShaderNodeValToRGB')
-    n.inputs['Scale'].default_value = .09; n.inputs['Detail'].default_value = 9; n.inputs['Roughness'].default_value = .7
-    L(geo.outputs['Position'], n.inputs['Vector']); L(n.outputs[0], ramp.inputs[0])
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = .47, .62
+
+    def maths(op, a, b):
+        n = N('ShaderNodeMath'); n.operation = op
+        for k, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[k].default_value = v
+            else:
+                L(v, n.inputs[k])
+        return n.outputs[0]
+
+    def noise(scale, detail):
+        n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail
+        n.inputs['Roughness'].default_value = .68; L(geo.outputs['Position'], n.inputs['Vector']); return n.outputs[0]
+
+    geo, uv, sep = N('ShaderNodeNewGeometry'), N('ShaderNodeUVMap'), N('ShaderNodeSeparateXYZ')
+    uv.uv_map = 'flow'; L(uv.outputs[0], sep.inputs[0])
+    edge = maths('SUBTRACT', 1.0, maths('POWER', maths('ABSOLUTE', sep.outputs[0], 0), 2.2))
+    out = maths('POWER', maths('SUBTRACT', 1.0, sep.outputs[1]), 1.5)
+    body = maths('MULTIPLY', edge, out)                         # 1 at the foot of the fall, 0 at the rim
+    lace = maths('ADD', maths('MULTIPLY', noise(.16, 9), .7), maths('MULTIPLY', noise(.035, 4), .3))
+    a = maths('MULTIPLY', maths('SUBTRACT', maths('ADD', lace, maths('MULTIPLY', body, .62)), .66), 3.4)
+    clamp = N('ShaderNodeClamp'); L(a, clamp.inputs[0])
     clear, white, mix = N('ShaderNodeBsdfTransparent'), N('ShaderNodeBsdfDiffuse'), N('ShaderNodeMixShader')
-    white.inputs[0].default_value = (.86, .90, .92, 1)
-    L(ramp.outputs[0], mix.inputs[0]); L(clear.outputs[0], mix.inputs[1]); L(white.outputs[0], mix.inputs[2])
+    white.inputs[0].default_value = (.84, .89, .91, 1)
+    L(maths('MULTIPLY', clamp.outputs[0], maths('MINIMUM', maths('MULTIPLY', body, 6.0), 1.0)), mix.inputs[0])
+    L(clear.outputs[0], mix.inputs[1]); L(white.outputs[0], mix.inputs[2])
     L(mix.outputs[0], t.nodes['Material Output'].inputs[0])
     return m

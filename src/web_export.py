@@ -82,8 +82,8 @@ for r0, w in ((a0 + 4, 1.6), (a0 + 48, 1.6), (a0 + 92, 1.6), (R_OUT - 5, 1.6)):
     put('Line', 'solid', sweep(r0, r0 + w, lambda q: prof(q) + .25, 2, 720), (.80, .80, .76))
 put('Crest', 'solid', sweep(R_OUT - .8, R_OUT + 3.4, lambda r: r * 0 + CREST + 1.1, 2, 720), (.66, .65, .62))
 for w, h in ((0, 1),):
-    fv, fuv, foam = dam.falls(); put('Dam falls', 'fall', fv, (.9, .95, .97), fuv)
-    put('Foam', 'foam', foam, (.86, .90, .92))
+    fv, fuv, foam, ouv = dam.falls(); put('Dam falls', 'fall', fv, (.9, .95, .97), fuv)
+    put('Foam', 'foam', foam, (.86, .90, .92), ouv)
 deck, piers, body, glass = dam.bridge()
 put('Viaduct', 'solid', deck, (.62, .61, .58), smooth_n=False); put('Piers', 'solid', piers, (.62, .61, .58)); put('Train', 'gloss', body, (.85, .86, .87)); put('Train glass', 'gloss', glass, (.01, .015, .02))
 

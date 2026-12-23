@@ -60,7 +60,7 @@ def dam_wall():
 
 def falls():
     """Each fall leaves the chute, arcs clear of the wall and frays as it drops."""
-    parts, uvs, foam, rng = [], [], [], np.random.default_rng(22)
+    parts, uvs, foam, fuv, rng = [], [], [], [], np.random.default_rng(22)
     nu, nz = 56, 60
     for b in spill_bays():
         w = rng.uniform(.17, .29)
@@ -77,10 +77,13 @@ def falls():
             i = np.arange(nu * nz).reshape(nu, nz)
             parts.append((v.reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)))
             uvs.append(np.stack(np.broadcast_arrays(u * 55 + b * 77 + sheet * 19, LAKE_Z - z), -1).reshape(-1, 2))
-        a = (b + .5 + np.linspace(-1, 1, 24) * (w + .10)) / BAYS * 2 * math.pi
-        c = lambda r: np.stack([r * np.cos(a), r * np.sin(a)], -1)
-        foam.append(ribbon(c(R_OUT + 20), c(R_OUT + 105), LOW_Z + .25))
-    return merge(parts), np.concatenate(uvs), merge(foam)
+        u, t = np.meshgrid(np.linspace(-1, 1, 30), np.linspace(0, 1, 20), indexing='ij')      # white water fans out
+        a = (b + .5 + u * (w + .14 + .30 * t)) / BAYS * 2 * math.pi
+        v = polar(a, R_OUT + 14 + 135 * t, np.full(a.shape, LOW_Z + .25 + .02 * (b % 5)))
+        i = np.arange(u.size).reshape(u.shape)
+        foam.append((v.reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)))
+        fuv.append(np.stack([u, t], -1).reshape(-1, 2))
+    return merge(parts), np.concatenate(uvs), merge(foam), np.concatenate(fuv)
 
 
 def ledge_spots():
@@ -146,9 +149,9 @@ def build():
     d = float(face(np.array([.0]), np.array([CREST - 14]))[0])
     add_mesh('Arcade lights', *merge([ribbon(c(R_OUT + d + 1), c(R_OUT + d + 1.8), CREST - 6.2)]), warm, False)
     add_mesh('Crest rim', *merge([ribbon(c(R_OUT - .8), c(R_OUT + 3.4), CREST + 1.1, CREST - 1.4)]), pale, False)
-    f, uv, foam = falls()
+    f, uv, foam, fuv = falls()
     add_mesh('Dam falls', *f, falling_water('Dam water', .32, .035, .40), True, uv)
-    add_mesh('Dam foam', *foam, foam_material(), False)
+    add_mesh('Dam foam', *foam, foam_material(), False, fuv)
     deck, piers, body, glass = bridge()
     add_mesh('Maglev viaduct', *deck, pale, False); add_mesh('Maglev piers', *piers, pale)
     add_mesh('Maglev trains', *body, principled('Train white', (.85, .86, .87), .2, Coat_Weight=1.0)[0])
