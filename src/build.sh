@@ -9,5 +9,6 @@ python "$S/nature.py" a.blend a.blend mountains.npz "${3:-0.5}"
 python "$S/hall.py" a.blend a.blend
 python "$S/dam.py" a.blend a.blend
 python "$S/halo.py" a.blend a.blend
-python "$S/aircraft.py" a.blend airport.blend
+python "$S/aircraft.py" a.blend a.blend
+python "$S/life.py" a.blend airport.blend
 rm -f a.blend ./*.blend1

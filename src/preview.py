@@ -7,14 +7,14 @@ import bpy
 from landform import camera
 
 VIEWS = {   # location, target, lens
-    'edge': ((2420, -980, 430), (0, 40, 10), 28),
-    'sunward': ((-1120, -2380, 210), (-40, 0, 60), 30),
-    'hero': ((-900, -2050, 560), (60, 60, 10), 25),
-    'ring': ((-1720, -900, 70), (-900, 900, 60), 24),
+    'edge': ((2420, -980, 430), (0, 40, 10), 28),           # side-lit: dam, plateau, Halo
+    'sunward': ((-1120, -2380, 210), (-40, 0, 60), 30),     # into the sunrise gap, over the viaduct
+    'hall': ((-47, -101, 7.5), (0, 0, 15), 17),             # aisle, looking through the fall
+    'gates': ((-318, -560, 24), (-130, -330, 13), 24),      # apron and glass front
+    'canyon': ((262, -258, 3), (30, 0, 78), 20),            # water level between two arms, looking up
+    'ring': ((-1180, -1105, 47), (-560, -1405, 24), 24),    # runway with an arrival
+    'halo': ((-265, -330, 262), (10, 20, 120), 24),         # level with the Halo deck
     'plan': ((0, -10, 5200), (0, 0, 0), 35),
-    'gates': ((-318, -560, 24), (-130, -330, 13), 24),
-    'hall': ((-47, -101, 7.5), (0, 0, 15), 17),
-    'roof': ((-560, -900, 560), (40, 20, 0), 27),
 }
 
 if __name__ == '__main__':

@@ -66,10 +66,36 @@ def merge(parts):
     return np.concatenate(vs), np.concatenate(fs)
 
 
+def apron_look(mat):
+    """Concrete slabs with joints, tyre marks and patches of damp."""
+    from landform import _nodes
+    t, N, L, geo, noise, ramp, mix, maths = _nodes(mat); b = t.nodes['Principled BSDF']
+    br = N('ShaderNodeTexBrick'); br.offset = 0; br.inputs['Scale'].default_value = 1
+    br.inputs['Brick Width'].default_value = br.inputs['Row Height'].default_value = 7.5
+    br.inputs['Mortar Size'].default_value = .035
+    for k, c in (('Color1', (.33, .325, .31)), ('Color2', (.27, .268, .26)), ('Mortar', (.06, .06, .06))):
+        br.inputs[k].default_value = (*c, 1)
+    L(geo.outputs['Position'], br.inputs['Vector'])
+    dirt = ramp(noise(.10, 8), (.35, (.62, .61, .60)), (.65, (1.08, 1.07, 1.05)))
+    L(mix(1.0, br.outputs[0], dirt, 'MULTIPLY'), b.inputs['Base Color'])
+    L(ramp(noise(.035, 5), (.42, (.22, .22, .22)), (.58, (.75, .75, .75))), b.inputs['Roughness'])
+
+
+def floor_look(mat):
+    """Honed stone with a fine fleck, polished enough to mirror the fall."""
+    from landform import _nodes
+    t, N, L, geo, noise, ramp, mix, maths = _nodes(mat); b = t.nodes['Principled BSDF']
+    big = ramp(noise(.16, 6), (.3, (.44, .41, .36)), (.7, (.60, .565, .50)))
+    fleck = ramp(noise(9, 3), (.38, (.72, .70, .66)), (.60, (1.05, 1.04, 1.02)))
+    L(mix(1.0, big, fleck, 'MULTIPLY'), b.inputs['Base Color'])
+    L(ramp(noise(.5, 4), (.3, (.10, .10, .10)), (.7, (.24, .24, .24))), b.inputs['Roughness'])
+
+
 def build():
     concrete = principled('Apron', (.30, .30, .29), .75)[0]
+    apron_look(concrete)
     asphalt = principled('Taxiway', (.075, .077, .080), .8)[0]
-    stone = principled('Deck', (.56, .53, .47), .5)[0]
+    stone = principled('Deck', (.56, .53, .47), .2)[0]; floor_look(stone)
     yellow = principled('Guide line', (.80, .52, .03), .5)[0]
     steel = principled('Mullion', (.75, .75, .73), .3, Metallic=.6)[0]
     glass = arch_glass('Facade glass', (.86, .94, .92))
@@ -81,7 +107,7 @@ def build():
     for k in range(ARMS):
         r = np.linspace(R_HUB - 20, R_TIP + 6, 220)
         h = arm_half(r)
-        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 9, k), DECK + .3, -9))
+        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 2.2, k), DECK + .3, -9))
         ra = np.linspace(R_HUB + 45, R_TAXI0 + 8, 160)          # apron on the trailing side
         ha = arm_half(ra)
         reach = 128 * smooth(R_HUB + 20, R_HUB + 130, ra)

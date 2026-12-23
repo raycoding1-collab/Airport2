@@ -130,24 +130,31 @@ def put(mesh, xyz, heading, roll=0.0, pitch=0.0):
     return ob
 
 
-def build():
-    import bpy
-    (bwb, o1), (jet, o2) = blended_wing(), airliner()
-    for o in (o1, o2):
-        bpy.data.objects.remove(o)
-    rng = np.random.default_rng(4); bridges, count = [], 0
+def stands():
+    """Every occupied stand: aircraft type, building edge, position, heading and half length."""
+    rng = np.random.default_rng(4); out = []
     for k in range(ARMS):
-        for i, r in enumerate(np.arange(372, 640, 66.)):        # stands along the trailing side
+        for i, r in enumerate(np.arange(372, 640, 66.)):
             if rng.random() < .10:
                 continue
             h = float(arm_half(np.array([r]))[0])
             edge, spot, on = (place(np.array([float(q)]), np.array([-(h + e)]), k)[0] for q, e in ((r, -7), (r, 50), (r + 1, 50)))
             face = edge - spot; ahead = on - spot
             face, ahead = face / np.linalg.norm(face), ahead / np.linalg.norm(ahead)
-            d = face * .87 + ahead * .50                        # nosed in at an angle, so it can roll out forwards
-            kind = bwb if (i + k) % 3 else jet
-            put(kind, (*spot, .02), math.atan2(d[1], d[0])); count += 1
-            half = 18.5 if kind is bwb else 29.0
+            d = face * .87 + ahead * .50; d /= np.linalg.norm(d)  # nosed in at an angle, so it can roll out forwards
+            kind = bool((i + k) % 3)
+            out.append((kind, edge, spot, d, 18.5 if kind else 29.0))
+    return out
+
+
+def build():
+    import bpy
+    (bwb, o1), (jet, o2) = blended_wing(), airliner()
+    for o in (o1, o2):
+        bpy.data.objects.remove(o)
+    bridges, count = [], 0
+    for kind, edge, spot, d, half in stands():
+            put(bwb if kind else jet, (*spot, .02), math.atan2(d[1], d[0])); count += 1
             nose = spot + d / np.linalg.norm(d) * (half - 9) + np.array([-d[1], d[0]]) * 3.0
             a, b = np.r_[edge, 6.6], np.r_[nose, 5.2]
             bridges.append((a, b, 1.7)); bridges.append((a * .35 + b * .65 - [0, 0, 1], (a * .35 + b * .65) * [1, 1, 0], .5))
