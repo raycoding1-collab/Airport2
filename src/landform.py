@@ -14,6 +14,7 @@ BANK_MAX = math.atan(V_REF ** 2 / (9.81 * (R_RING + W_RING / 2)))   # side force
 LAKE_Z = -6.0
 RING_Z = 16.0                      # the runway sits on the crest of a circular dam
 LOW_Z = -90.0                      # river and lower reservoir in the gorge outside
+SUN_EL, SUN_AZ = 13.0, 60.0         # degrees; the peaks open towards the sunrise
 STEP = 1.7                         # height of one water terrace
 ARMS, R_TAXI1 = 6, 762.0
 
@@ -72,7 +73,7 @@ def karst(x, y):
     keep = fbm(px, py, 2300, 2, 3) > .40 + .07 * smooth(3600, 2250, rad)
     px, py, rad = px[keep], py[keep], rad[keep]
     n = len(px)
-    size = np.clip(rng.lognormal(math.log(150), .36, n), 80, 380) * (1 + .5 * smooth(3500, 9500, rad))
+    size = np.clip(rng.lognormal(math.log(142), .42, n), 65, 400) * (1 + .5 * smooth(3500, 9500, rad))
     high = size * rng.uniform(1.9, 3.7, n) * (.72 + .45 * smooth(2300, 5200, rad)) + 60
     k = 5
     a, d = rng.random((n, k)) * 2 * math.pi, rng.uniform(.6, 1.8, (n, k)) * size[:, None]
@@ -82,16 +83,17 @@ def karst(x, y):
     high = np.r_[high, (high[:, None] * f * rng.uniform(.6, 1.1, (n, k))).ravel()]
     size = np.r_[size, (size[:, None] * f).ravel()]
     far = np.hypot(px, py) - size > 1840                        # keep the dam face and approach clear
-    for deg, reach, wide in ((338, 4300, 620), (247, 3900, 420)):     # sight lines: the main view, the bridge
+    for deg, reach, wide in ((338, 4300, 620), (247, 3900, 420), (SUN_AZ, 5600, 1050)):   # main view, bridge, sunrise gap
         c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         along, off = px * c + py * s, np.abs(px * s - py * c)
         far &= ~((along > 0) & (along < reach) & (off < size * .8 + wide * (.45 + .55 * along / reach)))
     px, py, high, size = px[far], py[far], high[far], size[far]
+    blunt = np.random.default_rng(17).uniform(1.35, 3.0, len(px))   # needles to domes
     wx = x + 170 * (fbm(x, y, 380, 4, 11) - .5) + 80 * (fbm(x, y, 95, 4, 12) - .5)
     wy = y + 170 * (fbm(x, y, 380, 4, 13) - .5) + 80 * (fbm(x, y, 95, 4, 14) - .5)
     d, i = cKDTree(np.c_[px, py]).query(np.c_[wx.ravel(), wy.ravel()], k=8, workers=-1)
     q = d / size[i]
-    h = high[i] * np.where(q < 1, (1 - np.clip(q, 0, 1) ** 2.5) ** .72, 0) + .15 * high[i] * np.exp(-q * q * .7)
+    h = high[i] * np.where(q < 1, (1 - np.clip(q, 0, 1) ** blunt[i]) ** (.55 + .22 * (blunt[i] < 2)), 0) + .15 * high[i] * np.exp(-q * q * .7)
     h = (h ** 5).sum(1) ** .2
     return h.reshape(x.shape)
 
@@ -330,14 +332,14 @@ def build(res=1500, save='mountains.npz'):
         add_mesh('Lane dash', v, f[(np.arange(len(f)) % 8) < 4], paint)
 
 
-def light(sky, elev=9.0, azim=60.0):
+def light(sky, elev=SUN_EL, azim=SUN_AZ):
     import bpy
     from mathutils import Vector
     s = bpy.context.scene
     w = bpy.data.worlds.new('Sky'); s.world = w; w.use_nodes = True
     e = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(sky)
     w.node_tree.links.new(e.outputs[0], w.node_tree.nodes['Background'].inputs[0])
-    ld = bpy.data.lights.new('Sun', 'SUN'); ld.energy = 15.3; ld.angle = math.radians(.53); ld.color = (1, .68, .40)
+    ld = bpy.data.lights.new('Sun', 'SUN'); ld.energy = 17.0; ld.angle = math.radians(.53); ld.color = (1, .72, .47)
     lo = bpy.data.objects.new('Sun', ld); s.collection.objects.link(lo)
     el, az = math.radians(elev), math.radians(azim)
     to_sun = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
