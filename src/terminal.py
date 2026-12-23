@@ -63,8 +63,23 @@ def shell(step=2.2):
     n = len(s); i = np.arange(n * n).reshape(n, n)
     q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
     q = q[(f.ravel()[q] > 0).all(1)]
-    used, inv = np.unique(q, return_inverse=True)
-    return np.stack([x, y, z - .9], -1).reshape(-1, 3)[used], inv.reshape(-1, 4)
+    used, inv = np.unique(q, return_inverse=True); q = inv.reshape(-1, 4)
+    v = np.stack([x, y, z - .9], -1).reshape(-1, 3)[used]
+    e = np.concatenate([q[:, [i, (i + 1) % 4]] for i in range(4)]); key = np.sort(e, 1) @ [len(v), 1]
+    _, first, count = np.unique(key, return_index=True, return_counts=True); e = e[first[count == 1]]      # open edges
+    e = e[(f.ravel()[used][e] < 12).all(1)]; rim = np.unique(e)                        # of the eaves, not of the skylights
+    p, inward = v[rim, :2].copy(), None
+    for _ in range(6):                                          # slide the stepped grid edge out to the true outline
+        g = np.stack([roof(p[:, 0] + .3, p[:, 1])[1] - roof(p[:, 0] - .3, p[:, 1])[1], roof(p[:, 0], p[:, 1] + .3)[1] - roof(p[:, 0], p[:, 1] - .3)[1]], -1) / .6
+        n = np.maximum((g ** 2).sum(1), .2)[:, None]; inward = g / np.sqrt(n)
+        p = p + np.clip((.25 - roof(p[:, 0], p[:, 1])[1])[:, None] * g / n, -1.2, 1.2)
+    zz = roof(p[:, 0] + inward[:, 0] * .5, p[:, 1] + inward[:, 1] * .5)[0] - .9; ok = zz > EAVE - 3
+    v[rim[ok], :2], v[rim[ok], 2] = p[ok], zz[ok]
+    at = np.full(len(v), -1); at[rim] = np.arange(len(rim)); e = e[ok[at[e]].all(1)]; k = len(rim)
+    top = v[rim]; back = np.c_[inward, np.zeros(k)]                                    # edge beam: a rounded lip, then a soffit
+    rows = [top, top + back * -.35 + [0, 0, -.35], top + back * -.35 + [0, 0, -1.0], top + back * .1 + [0, 0, -1.35], top + back * 3.0 + [0, 0, -1.15]]
+    beam = [np.stack([at[e[:, 0]] + i * k, at[e[:, 1]] + i * k, at[e[:, 1]] + (i + 1) * k, at[e[:, 0]] + (i + 1) * k], -1) for i in range(len(rows) - 1)]
+    return (v, q), (np.concatenate(rows), np.concatenate(beam))
 
 
 def seeds(spacing=4.5):
@@ -104,9 +119,36 @@ def scales(spacing=4.5):
     return v, kind
 
 
+def roof_garden(tiles, blades=110):
+    """Sedum, grasses and flowers growing on the planted tiles."""
+    g = np.random.default_rng(44); n = len(tiles) * blades; t = np.repeat(np.arange(len(tiles)), blades)
+    i = g.integers(1, 5, n); a, b = np.sort(g.random((2, n)), 0); w = np.stack([a, b - a, 1 - b], -1) * .94 + .02
+    root = tiles[t, 0] * w[:, :1] + tiles[t, i] * w[:, 1:2] + tiles[t, i + 1] * w[:, 2:]
+    turn, tilt = g.uniform(0, 2 * math.pi, n), g.uniform(.1, .75, n); bloom = g.random(n) < .05
+    high = np.where(bloom, g.uniform(.55, .8, n), g.uniform(.25, .75, n)) * np.repeat(g.uniform(.6, 1.3, len(tiles)), blades); wide = np.where(bloom, .26, g.uniform(.07, .19, n))
+    u = np.stack([np.cos(turn), np.sin(turn), 0 * turn], -1); s = np.stack([-u[:, 1], u[:, 0], 0 * turn], -1) * wide[:, None]
+    tip = root + u * (high * np.sin(tilt))[:, None] + [0, 0, 1] * (high * np.cos(tilt))[:, None]
+    v = np.stack([root - s * .5, root + s * .5, tip + s * .35, tip - s * .35], 1)
+    c = tip[bloom]; r = .16; flower = np.stack([c + [-r, -r, .02], c + [r, -r, .05], c + [r, r, .02], c + [-r, r, .05]], 1)
+    quads = lambda q: (q.reshape(-1, 3), np.arange(4 * len(q)).reshape(-1, 4))
+    return quads(v), quads(flower)
+
+
+def add_shell():
+    shell_mesh, beam = shell(); m = principled('Shell', (.62, .60, .55), .5)[0]
+    add_mesh('Roof shell', *shell_mesh, m); add_mesh('Roof eaves', *beam, m)
+
+
+def add_garden(tiles):
+    from nature import leaf_material
+    grass, bloom = roof_garden(tiles)
+    add_mesh('Roof garden', *grass, leaf_material('Roof grass', (.050, .115, .022), (.17, .24, .05)), False)
+    add_mesh('Roof flowers', *bloom, principled('Roof flower', (.70, .16, .24), .6)[0], False)
+
+
 def build():
-    add_mesh('Roof shell', *shell(), principled('Shell', (.62, .60, .55), .5)[0])
-    v, kind = scales()
+    add_shell()
+    v, kind = scales(); add_garden(v[kind == 3])
     mats = (principled('Scale pearl', (.80, .79, .75), .28, Coat_Weight=.5)[0],
             principled('Scale solar', (.012, .030, .075), .12, Metallic=.35, Coat_Weight=1.0)[0],
             arch_glass('Scale glass', (.84, .93, .92), 1.3),

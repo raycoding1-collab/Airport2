@@ -53,7 +53,7 @@ def masts():
     """Six leaning legs that rise between the arms, split in two and lift the ring like a crown."""
     from hall import tubes
     p, q, r = [], [], []
-    t = np.linspace(0, 1, 40)
+    t = np.linspace(.047, 1, 40)                                # from the quay deck up
     for k in range(ARMS):
         a0 = arm_angle(R_HUB) + (k + .5) * 2 * math.pi / ARMS
         for s in (-1, 1):
@@ -64,6 +64,16 @@ def masts():
                 c = np.stack([rr * np.cos(a), rr * np.sin(a), z], -1)
                 p.append(c[:-1]); q.append(c[1:]); r.append((2.1 - 1.2 * t[:-1]) * (1 if o == 0 else .62))
     return tubes(np.concatenate(p), np.concatenate(q), np.concatenate(r), 12)
+
+
+def plinths():
+    """A turned stone foot under each mast."""
+    parts, t = [], .047
+    for k in range(ARMS):
+        for s in (-1, 1):
+            a = arm_angle(R_HUB) + (k + .5) * 2 * math.pi / ARMS + math.radians(24) * t ** 1.3 + s * math.radians(13.5) * t ** 1.8; rr = 252 - 160 * t ** .80
+            v, f = lathe([(.01, 1.5), (3.1, 1.5), (3.4, 1.25), (4.3, .75), (4.6, .3)], 48); parts.append((v + [rr * math.cos(a), rr * math.sin(a), 0], f[:, ::-1]))
+    return merge(parts)
 
 
 def funnel_film(na=540, nr=60):
@@ -97,7 +107,7 @@ def build():
     f, uv = veil(); add_mesh('Water veil', *f, falling_water('Veil water', .85, .030, .30), True, uv)
     f, uv = funnel_film(); add_mesh('Funnel water', *f, falling_water('Funnel sheet', .8, .10, .10), True, uv)
     add_mesh('Veil cables', *cables(), steel)
-    add_mesh('Halo masts', *masts(), pearl)
+    add_mesh('Halo masts', *masts(), pearl); add_mesh('Mast plinths', *plinths(), pearl)
     from hall import garden
     garden(garden_spots(), 'Halo trees', .22, .55)
 
