@@ -74,7 +74,7 @@ def march(depth, loc, rot, tan, sun, suncol, amb, shade, noise, amount, steps):
             nu = dx * sun[0] + dy * sun[1] + dz * sun[2]
             g = .62
             ph = .80 * (1 - g * g) / (4 * math.pi * (1 + g * g - 2 * g * nu) ** 1.5) + .20 / (4 * math.pi)
-            jit = (52.9829189 * ((.06711056 * i + .00583715 * j) % 1.0)) % 1.0
+            jit = (.7548776662 * i + .5698402910 * j) % 1.0
             T = 1.0; a0 = a1 = a2 = 0.0; prev = 0.0
             for k in range(steps):
                 e = ((k + 1.0) / steps) ** 1.7 * far; dt = e - prev
@@ -115,6 +115,21 @@ def march(depth, loc, rot, tan, sun, suncol, amb, shade, noise, amount, steps):
                 if T < .004:
                     break
             out[j, i, 0] = a0; out[j, i, 1] = a1; out[j, i, 2] = a2; out[j, i, 3] = T
+    return out
+
+
+@njit(parallel=True, cache=True)
+def soften(fog, depth, r):
+    """Average the ray-march dither over nearby pixels at a similar distance, so it leaves no pattern."""
+    h, w = depth.shape; out = np.empty_like(fog)
+    for j in prange(h):
+        for i in range(w):
+            z = min(depth[j, i], 2e4); n = 0.0; a = b = c = d = 0.0
+            for y in range(max(0, j - r), min(h, j + r + 1)):
+                for x in range(max(0, i - r), min(w, i + r + 1)):
+                    if abs(min(depth[y, x], 2e4) - z) <= .04 * z:
+                        n += 1; a += fog[y, x, 0]; b += fog[y, x, 1]; c += fog[y, x, 2]; d += fog[y, x, 3]
+            out[j, i, 0] = a / n; out[j, i, 1] = b / n; out[j, i, 2] = c / n; out[j, i, 3] = d / n
     return out
 
 
@@ -166,6 +181,7 @@ def main():
     noise = sum(value_noise(64, c, 80 + c) * w for c, w in ((4, .5), (8, .3), (16, .2))).astype(np.float32)
     noise = (noise - noise.min()) / np.ptp(noise)
     fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([17.0, 12.6, 9.0]) * (0 if m['dusk'] else 1), amb, shade, noise, amount, 84)
+    fog = soften(soften(fog, z, 3), z, 2)
     fog = gaussian_filter(fog, (.7, .7, 0))                     # hides the hard edges of the depth pass
     x = rgb * fog[..., 3:] + fog[..., :3]
     x = x + .10 * bloom(x)

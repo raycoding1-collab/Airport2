@@ -46,6 +46,7 @@ put the renders in `site/img/` as `NAME-1600.jpg` and `NAME-4k.jpg`, and serve `
 | `hall.py` | Forest terraces, columns, roof beams, the fall |
 | `dam.py`, `flow.py` | Dam, spillways, foam, viaduct and trains |
 | `halo.py` | The Halo and its water veil |
+| `arms.py`, `shore.py` | Stream gardens in the arms, lake promenade |
 | `aircraft.py`, `life.py` | Aircraft, people, vehicles, lamps, markings |
 | `render.py`, `mist.py`, `finals.sh` | Final images |
 | `web_export.py`, `viewer/` | Browser version |

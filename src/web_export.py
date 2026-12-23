@@ -130,7 +130,9 @@ stone, water, moss, light, wood, legs, armtrees = arms.build_parts(); rf = np.li
 put('Arm floor', 'solid', merge([ribbon(place(rf, -hf, k), place(rf, hf, k), .34) for k in range(terminal.ARMS)]), (.55, .51, .44), sun=0, smooth_n=False)
 put('Arm stone', 'solid', merge(stone), (.58, .53, .45), sun=0, smooth_n=False); put('Arm streams', 'water', merge(water), (.012, .055, .055), sun=0); put('Arm moss', 'solid', merge(moss), (.035, .075, .015), sun=0)
 put('Arm lights', 'glow', merge(light), (1, .62, .28)); put('Arm benches', 'solid', merge(wood), (.36, .20, .10), sun=0, smooth_n=False)
-l, up = life.lanterns(420); put('Lanterns', 'glow', l, (1, .62, .28)); lamp = [l[0].reshape(420, -1, 3).mean(1)]; (w, wf), (gn, gf), (bl, bf) = life.lamps()
+import shore
+pd, pe, pl, ptrees, pfolk = shore.build_parts(); put('Promenade', 'solid', pd, (.50, .46, .39), smooth_n=False)
+l, up = life.lanterns(420); put('Lanterns', 'glow', l, (1, .62, .28)); lamp = [l[0].reshape(420, -1, 3).mean(1)]; (w, wf), (gn, gf), (bl, bf) = life.lamps(); lamp[0] = np.concatenate([lamp[0], pl[0][:, :3].reshape(-1, 3)[::36] ])
 for nm, vv, ff, c in (('White lights', w, wf, (1, .86, .62)), ('Green lights', gn, gf, (.2, 1, .45)), ('Blue lights', bl, bf, (.2, .4, 1))):
     lamp.append(vv.reshape(-1, 5, 3).mean(1))
 extra['lamps'] = [dict(n=len(p), at=push(p.astype(np.float32)), col=c, size=s) for p, c, s in zip(lamp, ((1, .58, .24), (1, .84, .6), (.25, 1, .5), (.25, .45, 1)), (5, 6, 4, 4))]
@@ -163,10 +165,11 @@ p, kind, size, turn = nature.scatter(.20, os.path.join(cache, 'mountains.npz'));
 near = np.hypot(p[:, 0], p[:, 1]) < 4200; p, kind, size = p[near], kind[near], size[near]; o = rng.permutation(len(p)); p, kind, size = p[o], kind[o], size[o]
 sun = lit(p + [0, 0, 6])
 hs = np.concatenate([spots, halo.garden_spots(200), armtrees]); p = np.concatenate([hs, p]); kind = np.r_[rng.integers(0, 2, len(hs)), kind]; size = np.r_[rng.uniform(.28, .55, len(hs)), size]
-sun = np.r_[np.full(len(hs) - len(armtrees), .8), np.full(len(armtrees), .25), sun]
+p = np.concatenate([ptrees, p]); kind = np.r_[rng.integers(0, 2, len(ptrees)), kind]; size = np.r_[rng.uniform(.34, .62, len(ptrees)), size]
+sun = np.r_[lit(ptrees + [0, 0, 4]), np.full(len(hs) - len(armtrees), .8), np.full(len(armtrees), .25), sun]
 extra['trees'] = dict(n=len(p), at=push(np.c_[p, size].astype(np.float32)), tag=push(np.c_[kind, sun * 255, (np.hypot(p[:, 0], p[:, 1]) < 640) * (p[:, 2] < 25) * (terminal.roof(p[:, 0], p[:, 1])[1] > 0) * 255, 0 * kind].astype(np.uint8)))
 
-c, kind, size, _ = life.crowd_spots(); arms.step_aside(c); o = rng.permutation(len(c)); c, kind, size = c[o], kind[o], size[o]
+c, kind, size, _ = life.crowd_spots(); arms.step_aside(c); c = np.concatenate([c, pfolk]); kind = np.r_[kind, rng.integers(0, 14, len(pfolk))]; size = np.r_[size, np.ones(len(pfolk))]; o = rng.permutation(len(c)); c, kind, size = c[o], kind[o], size[o]
 extra['people'] = dict(n=len(c), at=push(np.c_[c, size].astype(np.float32)), tag=push(np.c_[kind, lit(c) * 255, (terminal.roof(c[:, 0], c[:, 1])[1] > 9) * 255, 0 * kind].astype(np.uint8)))
 open(os.path.join(out, 'scene.bin'), 'wb').write(gzip.compress(b''.join(blob), 9)); json.dump(dict(bytes=at, packed=os.path.getsize(os.path.join(out, 'scene.bin')), meshes=meshes, **extra), open(os.path.join(out, 'scene.json'), 'w'), separators=(',', ':'))
 import OpenEXR

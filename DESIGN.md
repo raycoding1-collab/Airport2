@@ -24,7 +24,8 @@ roof, passes the oculus and falls through the hall to a pool.
 
 **3. People.** Trains cross the gorge on a viaduct and enter through the dam, bound for a station
 below the hall. Passengers rise beside the waterfall, pass between forest terraces and take one
-of six curved arms to the gate.
+of six curved arms to the gate. A stream from the hall runs down the middle of every arm, between tree
+islands, in a stone channel that doubles as a bench. A promenade follows the lake's outer shore.
 
 **One pattern.** The roof tiles and the roof beams use the same golden-angle points, the spacing of
 seeds in a sunflower. Tiles are solar, clear glass, pearl or planted.
@@ -39,18 +40,18 @@ Measured from the model:
 | Runway bank | 0° at the inner edge to 17.6° at the outer edge |
 | River to dam crest | 128 m (-90 m to +38 m) |
 | Spillways | 91 of 180 bays, each dropping about 85 m |
-| Lake at -6 m | 1.45 km² of open water |
+| Lake at -6 m | 1.44 km² of open water, 2.59 million m³ in its top 2 m |
 | Water terraces | 1.63 km² under water |
 | Halo and veil | Halo at 204 m; veil 141 m tall, 37 m radius at the waist |
 | Fall inside the hall | 57 m through a 34 m wide oculus |
 | Roof | 0.43 km² of ground covered, about 26,300 tiles |
-| In the scene | 515,720 trees, 5,481 people, 39 aircraft, 29 stands |
+| In the scene | about 516,000 trees, 5,850 people, 39 aircraft, 29 stands |
 
 Calculated:
 
 - **Bank angle:** `atan(v² / (g R))` with v = 70 m/s and R = 1,570 m gives 17.6°.
-- **Storage:** 1.45 km² x 2 m = 2.91 million m³. Dropped 84 m, that is 665 MWh, or about 530 MWh
-  after an assumed 80% round-trip efficiency.
+- **Storage:** lowering the lake by 2 m releases 2.59 million m³, allowing for shallow edges. Dropped an
+  average of 83 m, that is 586 MWh, or about 470 MWh after an assumed 80% round-trip efficiency.
 
 Not worked out: turbine size, water lost to evaporation and spray, how spray affects aircraft,
 noise, dam foundations, evacuation, and approach procedures for a curved runway. The station,

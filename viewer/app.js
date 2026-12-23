@@ -12,7 +12,7 @@ const shots = [
   ['dusk', 'Blue hour'], ['ring', 'The runway on the crest'], ['night', 'The dam by lamplight'], ['concourse', 'Inside an arm'],
 ];
 const facts = [
-  ['530 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],
+  ['470 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],
   ['9.4 km', 'around the runway centreline'], ['17.6°', 'steepest bank, at the outer edge'],
   ['141 m', 'fall of the water veil under the Halo'], ['91', 'spillways, each dropping about 85 m'],
   ['0.43 km²', 'of ground covered by one continuous roof'], ['1.6 km²', 'of water terraces between runway and lake'],
@@ -138,7 +138,7 @@ const views = [   // name, camera, target, vertical field of view
 ];
 const route = [[2420, -980, 430, 0, 40, 10], [1960, -1010, 60, 1400, -300, -10], [1500, -1330, 10, 700, -1300, -20], [420, -2050, 120, 0, -200, 20], [-1000, -2250, 220, -40, 0, 60], [-1160, -1190, 90, -300, -200, 40],
   [-430, -640, 40, -100, -200, 30], [60, -520, 30, 40, 0, 90], [300, -170, 60, 0, 0, 120], [250, 210, 190, 0, 0, 140], [-160, 330, 270, 0, 0, 130], [-420, -200, 300, 0, 0, 90], [0, -1100, 520, 0, 0, 20], [1500, -1500, 520, 0, 0, 0]];
-const names = [['Ring runway', 1290, -765, 45], ['Halo', 0, 0, 222], ['Water veil', 42, -30, 130], ['Water terraces', 1050, -300, 14], ['Spillways', 1470, -650, 0], ['Solar roof', -150, -270, 48], ['Maglev viaduct', -900, -2100, 0], ['Gates', -330, -440, 12]];
+const names = [['Ring runway', 1290, -765, 45], ['Halo', 0, 0, 222], ['Water veil', 42, -30, 130], ['Lake promenade', 860, -380, 0], ['Water terraces', 1050, -300, 14], ['Spillways', 1470, -650, 0], ['Solar roof', -150, -270, 48], ['Maglev viaduct', -900, -2100, 0], ['Gates', -330, -440, 12]];
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); }

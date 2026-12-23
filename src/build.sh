@@ -11,5 +11,6 @@ python "$S/dam.py" a.blend a.blend
 python "$S/halo.py" a.blend a.blend
 python "$S/aircraft.py" a.blend a.blend
 python "$S/life.py" a.blend a.blend
-python "$S/arms.py" a.blend airport.blend
+python "$S/arms.py" a.blend a.blend
+python "$S/shore.py" a.blend airport.blend
 rm -f a.blend ./*.blend1
