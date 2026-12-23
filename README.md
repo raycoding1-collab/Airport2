@@ -5,6 +5,20 @@ A 3D model of an imagined airport on a circular dam, made entirely by the script
 
 ![The plateau at sunrise](renders/edge.jpg)
 
+## Views
+
+All ten are 3840 × 2160. Select one to see it full size.
+
+| | |
+|---|---|
+| [![Sunbeams through the eastern gap](renders/sunward.jpg)](renders/sunward.jpg) Sunbeams through the eastern gap | [![The hall, beneath the fall](renders/hall.jpg)](renders/hall.jpg) The hall, beneath the fall |
+| [![Between two arms](renders/canyon.jpg)](renders/canyon.jpg) Between two arms | [![Level with the Halo](renders/halo.jpg)](renders/halo.jpg) Level with the Halo |
+| [![Blue hour](renders/dusk.jpg)](renders/dusk.jpg) Blue hour | [![A garden arm](renders/concourse.jpg)](renders/concourse.jpg) A garden arm |
+| [![The runway on the crest](renders/ring.jpg)](renders/ring.jpg) The runway on the crest | [![Gates on the lake](renders/gates.jpg)](renders/gates.jpg) Gates on the lake |
+
+[![The dam by lamplight](renders/night.jpg)](renders/night.jpg)
+The dam by lamplight
+
 ## Build it
 
 Needs Python 3.13 with the packages below and about 15 GB of memory. No GPU required.
@@ -16,7 +30,7 @@ python src/sky.py "$PWD/work/sky"  8192 13  60 .60 1    # morning sky, writes wo
 python src/sky.py "$PWD/work/dusk" 8192 0.4 60 .58 1    # dusk sky
 src/build.sh "$PWD/work" "$PWD/work/sky.exr" 1.0        # writes work/airport.blend
 src/finals.sh "$PWD/work" "$PWD/work/out" 3840          # all 4K views, resumable
-python src/slim.py work/airport.blend cloudwater.blend .3 work/dusk.exr   # compact copy, about 93 MB
+python src/slim.py work/airport.blend cloudwater.blend .3 work/dusk.exr   # compact copy, about 95 MB
 ```
 
 Use a forest density of `0.4` instead of `1.0` for quick tests. `work/airport.blend` opens in Blender 5.2.
