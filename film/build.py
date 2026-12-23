@@ -29,6 +29,28 @@ def jobs(work, shot, scale, a, b, tag='', **k):
     print(f"{shot['name']}{tag}: {n} keys queued of {len(ks)}")
 
 
+def ramp(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+
+
+TURN = dict(day=(.6, 4.2), lamps=(2.6, 5.6))                      # seconds: daylight fades, then the arches light up one by one
+SETS = [('', {}, 0, TURN['day'][1]), ('n', dict(dusk=True), TURN['lamps'][0], 1e9), ('o', dict(dusk=True, lamps=0), TURN['day'][0], TURN['lamps'][1] + .4)]
+
+
+def queue(work, shot, scale, a, b):
+    if shot.get('dusk') != 'turn': return jobs(work, shot, scale, a, b)
+    for tag, k, t0, t1 in SETS:                                   # day, dusk, and dusk with the dam's lamps off
+        lo, hi = max(a, math.floor(t0 * FPS)), min(b, math.ceil(min(t1, 1e6) * FPS))
+        if hi > lo: jobs(work, shot, scale, lo, hi, tag, **k)
+
+
+def lit(z, cam, t):
+    """How far each part of the dam's lamplight has come on: a wave that runs round the ring both ways from the middle."""
+    H, W = z.shape; u = (2 * (np.arange(W) + .5) / W - 1) * cam[12]; v = (1 - 2 * (np.arange(H) + .5) / H)[:, None] * cam[12] * H / W
+    x = cam[0] + (cam[3] * u + cam[4] * v - cam[5]) * z; y = cam[1] + (cam[6] * u + cam[7] * v - cam[8]) * z
+    off = np.abs((np.degrees(np.arctan2(y, x)) - math.degrees(math.atan2(cam[1], cam[0])) + 180) % 360 - 180); a, b = TURN['lamps']
+    return ramp((t - a - (b - a) * np.floor(off / 2) * 2 / 48) / .35).astype(np.float32)
+
+
 def load(path, W, H):
     import OpenEXR
     from warp import pack
@@ -91,10 +113,32 @@ def encoder(out, W, H, crf=14):
                              '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 
 
+def turning(sets, F, shot, f):
+    """Day into dusk in linear light, each at its own exposure, then the lamps."""
+    t = f / FPS; day, night = shot['grade'], shot['grade_to']; e = float(ramp((t - TURN['day'][0]) / (TURN['day'][1] - TURN['day'][0]))); x = 0.
+    if e < 1:
+        rgb, z, _, cam, _ = sets[0][0].frame(f); x = F.light(rgb, z, cam, t, day, 0.) * (2. ** day[0] * (1 - e))
+    if e > 0:
+        on = t >= TURN['lamps'][1] + .4; k = None if t <= TURN['lamps'][0] else sets[1][0].frame(f)
+        if on: rgb, z, _, cam, _ = k
+        else:
+            rgb, z, _, cam, _ = sets[2][0].frame(f)
+            if k is not None: rgb = rgb + (k[0] - rgb) * lit(np.minimum(z, 2e4), cam, t)[..., None]
+        x = x + F.light(rgb, z, cam, t, night, 1.) * (2. ** night[0] * e)
+    x = x.astype(np.float32); g = (0., 0., day[2]); im = F.show(x, g, f)
+    return im if e == 0 else (im * (1 - e) + F.show(x, (0., 0., night[2]), f) * e + .5).astype(np.uint8)
+
+
 def make(work, shot, out, scale, a, b, tag='', still=None):
     from finish import Finish
     S = Shot(work, shot, scale, tag); F = Finish(work); enc = encoder(out, S.W, S.H) if out else None; t0 = time.time(); holes = 0
+    if shot.get('dusk') == 'turn': sets = [(Shot(work, shot, scale, n), t0, t1) for n, _, t0, t1 in SETS]
     for f in range(a, b):
+        if shot.get('dusk') == 'turn':
+            im = turning(sets, F, shot, f)
+            if still: from PIL import Image; Image.fromarray(im).save(f'{still}_{f:04d}.png')
+            if enc: enc.stdin.write(im.tobytes())
+            continue
         rgb, z, left, cam, t = S.frame(f); holes = max(holes, left); g, e, look = grading(shot, t)
         x = F.light(rgb, z, cam, t, g, float(shot.get('dusk') is True), shot.get('pale', False)); im = F.show(x, g, f)
         if e > 0: im = (im * (1 - e) + F.show(x, (g[0], g[1], look), f) * e + .5).astype(np.uint8)
@@ -107,4 +151,4 @@ def make(work, shot, out, scale, a, b, tag='', still=None):
 if __name__ == '__main__':
     mode, work, name = sys.argv[1:4]; shot = shots.BY[name]; rest = sys.argv[4:]; out = rest.pop(0) if mode == 'make' else None
     scale = float(rest[0]) if rest else 1.; a, b = (int(rest[1]), int(rest[2])) if len(rest) > 2 else (0, shots.frames(shot))
-    jobs(work, shot, scale, a, b) if mode == 'jobs' else make(work, shot, out, scale, a, b)
+    queue(work, shot, scale, a, b) if mode == 'jobs' else make(work, shot, out, scale, a, b)

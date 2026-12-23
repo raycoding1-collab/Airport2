@@ -21,15 +21,21 @@ cy.caustics_reflective = cy.caustics_refractive = False
 cy.use_denoising = True; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.denoising_prefilter = 'FAST'
 vl.use_pass_z = True
 im = s.render.image_settings; im.media_type = 'MULTI_LAYER_IMAGE'; im.file_format = 'OPEN_EXR_MULTILAYER'; im.color_depth = '16'; im.exr_codec = 'ZIP'
-state = {'dusk': False}
+state = {'dusk': False}; state['lamp'] = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value
 
 
 def set_dusk(on):
     if on == state['dusk']: return
     state['dusk'] = on
     bpy.data.objects['Sun'].hide_render = on
-    g = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; g.default_value *= 6 if on else 1 / 6
     next(n for n in s.world.node_tree.nodes if n.type == 'TEX_ENVIRONMENT').image = bpy.data.images['dusk.exr' if on else 'sky.exr']
+
+
+def set_lamps(k):
+    """Share of the dam's arch lamps' light, so they can be switched on in the film. Applied to the current day or dusk level."""
+    g = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
+    v = state['lamp'] * (6 if state['dusk'] else 1) * k
+    if g.default_value != v: g.default_value = v
 
 
 def place(j):
@@ -42,9 +48,9 @@ def render(j):
     t0 = time.time()
     if 'shot' in j:                                              # a moment of the film: camera, movers and light come from shots.py
         import importlib, motion, shots
-        importlib.reload(shots); sh = shots.BY[j['shot']]; v = shots.view(sh, j['t']); j = dict(v, dusk=sh.get('dusk') is True, **j) if 'w' not in j else {**v, 'dusk': sh.get('dusk') is True, 'h': j['w'] * v['h'] // v['w'], **j}
+        importlib.reload(shots); sh = shots.BY[j['shot']]; v = shots.view(sh, j['t']); j = {**v, 'dusk': bool(j.get('dusk', sh.get('dusk') is True)), 'h': j['w'] * v['h'] // v['w'], **j}
         motion.pose(j['t'], sh, j.get('people', True))
-    set_dusk(bool(j.get('dusk'))); place(j); t1 = time.time() - t0
+    set_dusk(bool(j.get('dusk'))); set_lamps(j.get('lamps', 1)); place(j); t1 = time.time() - t0
     w, h = j['w'], j.get('h', j['w'] * 9 // 16); s.render.resolution_x, s.render.resolution_y = w, h
     b = j.get('border'); s.render.use_border = s.render.use_crop_to_border = bool(b)
     if b: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = b

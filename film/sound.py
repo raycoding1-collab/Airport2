@@ -84,8 +84,10 @@ def score(total, cuts):
     chords = [(0, 7, 14, 24), (0, 7, 16, 23), (-4, 8, 15, 20), (-2, 10, 14, 22), (0, 7, 14, 26), (5, 12, 16, 21), (-4, 8, 12, 19), (-2, 10, 17, 22), (3, 10, 15, 22), (5, 12, 17, 21), (0, 7, 16, 21), (0, 7, 14, 28)]
     lines = [26, 28, 27, 22, 33, 28, 27, 34, 31, 29, 28, 26]
     for i, (name, at, long) in enumerate(cuts):
-        c = chords[i % 12]; n = int((long + 4.5) * SR); lift = .4 + .6 * min(i / 6, 1); put(mix, pad([r(k) for k in c], n, lift), at - 1.6, .13 + .03 * lift); put(mix, pad([r(c[0] - 12)], n, .1), at - 1.6, .16)
-        for j, (dt, k) in enumerate(((.0, lines[i % 12]), (long * .36, c[3] + 12), (long * .68, c[2] + 24))): put(mix, np.stack([bell(r(k), int(5 * SR))] * 2) * np.array([[1 - .25 * (j % 2)], [.75 + .25 * (j % 2)]]), at + dt, .042 if j else .06)
+        c = chords[i % 12]; n = int((long + 4.5) * SR); lift = .4 + .6 * min(i / 6, 1)
+        put(mix, pad([r(k + 12) for k in c], n, lift), at - 1.6, .15 + .03 * lift); put(mix, pad([r(c[0])], n, .2), at - 1.6, .055); put(mix, pad([r(c[0] - 12)], n, .1), at - 1.6, .035)
+        put(mix, pad([r(c[1] + 24), r(c[2] + 24), r(c[3] + 24)], n, 1.), at - 1.2, .055 + .03 * lift)
+        for j, (dt, k) in enumerate(((.0, lines[i % 12]), (long * .36, c[3] + 12), (long * .68, c[2] + 24))): put(mix, np.stack([bell(r(k), int(5 * SR))] * 2) * np.array([[1 - .25 * (j % 2)], [.75 + .25 * (j % 2)]]), at + dt, .075 if j else .105)
     return mix
 
 
