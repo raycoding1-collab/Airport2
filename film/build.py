@@ -66,21 +66,23 @@ def lit(z, cam, t):
 
 def load(path, W, H):
     import OpenEXR
-    from warp import pack, rough, squeeze, mirror
+    from warp import pack, rough, squeeze, mirror, trusty
     from landform import LAKE_Z, LOW_Z
     with OpenEXR.File(path + '.exr', separate_channels=True) as f:
         c = {k: v for part in f.parts for k, v in ((n, ch.pixels) for n, ch in part.channels.items())}
     pick = lambda e: next(v for k, v in c.items() if k.endswith(e))
     z = next(v for k, v in c.items() if 'Depth' in k or k.endswith('.Z')).astype(np.float32); m = json.load(open(path + '.json')); idx = next((v for k, v in c.items() if 'Object Index' in k or 'IndexOB' in k), z * 0)
     ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); soft = np.empty_like(z); rough(z, soft); jj, ii = np.nonzero(ids)
-    glass = np.empty_like(z); mirror(np.where(np.isfinite(z), z, 1e9).astype(np.float32), cam, np.array([LAKE_Z - .03, LOW_Z - .03]), np.array([LAKE_Z + .03, LOW_Z + .03]), glass)
+    glass = np.empty_like(z); mirror(np.where(np.isfinite(z), z, 1e9).astype(np.float32), cam, np.array([LAKE_Z - .01, LOW_Z - .01]), np.array([LAKE_Z + .01, LOW_Z + .01]), glass)
+    from scipy.ndimage import binary_dilation
+    wet = glass > 0; trust = np.empty_like(z); trusty(z, soft, trust); m1 = wet & binary_dilation(~wet, iterations=4); trust[m1] = np.minimum(trust[m1], .03)      # the rim of a shore is not a reflection, so trust other keys more there
     u = (2 * (ii + .5) / m['w'] - 1) * m['tan']; v = (1 - 2 * (jj + .5) / m['h']) * m['tan'] * m['h'] / m['w']
     pos = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[jj, ii][:, None].astype(float)
     x = np.stack([pick('Combined.' + k) for k in 'RGB'], -1).astype(np.float32)
     for j, i in np.argwhere(~np.isfinite(x).all(-1))[:20000]:         # not a number: take the pixels around it
         q = x[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3].reshape(-1, 3); q = q[np.isfinite(q).all(1)]; x[j, i] = np.median(q, 0) if len(q) else 0
     x *= np.minimum(1, 60 / np.maximum(x.max(-1, keepdims=True), 60))    # the sun on water is beyond any screen
-    return dict(soft=soft, glass=glass, rgb=squeeze(x), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
+    return dict(soft=soft, trust=trust, glass=glass, rgb=squeeze(x), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
 
 
 class Shot:
@@ -114,10 +116,10 @@ class Shot:
         from warp import expand, squeeze
         todo = [x for x in k.get('shade', ()) if x[0].ratio is not None]
         if not todo: return k
-        rgb, soft = k['rgb'].copy(), k['soft'].copy(); q = SHUTTER / 3
+        rgb, trust = k['rgb'].copy(), k['trust'].copy(); q = SHUTTER / 3
         for s, at, pos, was in todo:
-            now = s.hidden(pos, (t - q, t, t + q)); m = np.abs(now - was) > .004; at = at[0][m], at[1][m]; rgb[at] = squeeze(expand(rgb[at]) * (1 + (s.ratio - 1) * now[m, None]) / (1 + (s.ratio - 1) * was[m, None])); e = (was[m] > .02) & (was[m] < .98); soft[at[0][e], at[1][e]] = -1
-        return dict(k, rgb=rgb, soft=soft)
+            now = s.hidden(pos, (t - q, t, t + q)); m = np.abs(now - was) > .004; at = at[0][m], at[1][m]; rgb[at] = squeeze(expand(rgb[at]) * (1 + (s.ratio - 1) * now[m, None]) / (1 + (s.ratio - 1) * was[m, None])); e = (was[m] > .02) & (was[m] < .98); trust[at[0][e], at[1][e]] = .03
+        return dict(k, rgb=rgb, trust=trust)
 
     def frame(self, f):
         """Linear light and depth for frame f (fractions allowed)."""
@@ -196,7 +198,7 @@ def turning(sets, F, shot, f):
 
 def make(work, shot, out, scale, a, b, tag='', still=None):
     from finish import Finish
-    S = Shot(work, shot, scale, tag); F = Finish(work); enc = encoder(out, S.W, S.H) if out else None; t0 = time.time(); holes = 0
+    S = Shot(work, shot, scale, tag); F = Finish(work); enc = encoder(out, S.W, S.H) if out else None; t0 = time.time(); holes = 0; worst = a
     if shot.get('dusk') == 'turn': sets = [(Shot(work, shot, scale, n), t0, t1) for n, _, t0, t1 in SETS]
     for f in range(a, b):
         if shot.get('dusk') == 'turn':
@@ -204,13 +206,13 @@ def make(work, shot, out, scale, a, b, tag='', still=None):
             if still: from PIL import Image; Image.fromarray(im).save(f'{still}_{f:04d}.png')
             if enc: enc.stdin.write(im.tobytes())
             continue
-        rgb, z, left, cam, t = S.frame(f); holes = max(holes, left); g, e, look = grading(shot, t)
+        rgb, z, left, cam, t = S.frame(f); worst = f if left > holes else worst; holes = max(holes, left); g, e, look = grading(shot, t)
         x = S.soften(F.light(rgb, z, cam, t, g, float(shot.get('dusk') is True), shot.get('pale', False)), z); im = F.show(x, g, f)
         if e > 0: im = (im * (1 - e) + F.show(x, (g[0], g[1], look), f) * e + .5).astype(np.uint8)
         if still: from PIL import Image; Image.fromarray(im).save(f'{still}_{f:04d}.png')
         if enc: enc.stdin.write(im.tobytes())
     if enc: enc.stdin.close(); enc.wait()
-    print(f"{shot['name']}: {b - a} frames, {(time.time() - t0) / max(b - a, 1):.1f}s each, at most {holes} pixels filled in")
+    print(f"{shot['name']}: {b - a} frames, {(time.time() - t0) / max(b - a, 1):.1f}s each, at most {holes} pixels filled in (frame {worst})")
 
 
 if __name__ == '__main__':

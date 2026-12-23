@@ -13,7 +13,7 @@ def polar(deg, r, z): return r * math.cos(math.radians(deg)), r * math.sin(math.
 
 # path: (share of the shot, camera, looking at, lens). grade: exposure, mist, look. every: frames between key frames. scale: rendered at this share of full size. dense: from, to, every.
 SHOTS = [
-    dict(name='gorge', job=SUNLIT, secs=9.0, every=8, spp=4, grade=(-.45, .36, 'High Contrast'), pale=True, dawn=(1.9, 7.5), path=[
+    dict(name='gorge', job=SUNLIT, secs=9.0, every=8, dense=(4.9, 5.6, 2), spp=4, grade=(-.45, .36, 'High Contrast'), pale=True, dawn=(1.9, 7.5), path=[
         (0, (-1010, -3050, -62), (-640, -1500, -20), 30), (.45, (-960, -2620, -20), (-500, -1300, 0), 30), (1, (-900, -2130, 190), (-60, 0, 40), 28)]),
     dict(name='falls', job=SUNLIT, secs=4.5, every=6, spp=4, grade=(-.55, .55, 'High Contrast'), path=[
         (0, polar(105.5, 1775, -58), polar(94, 1590, -34), 25), (1, polar(99.5, 1812, -34), polar(87, 1590, -30), 25)]),

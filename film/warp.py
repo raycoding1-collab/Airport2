@@ -77,7 +77,7 @@ def carry(depth, glass, a, b, out):
                 out[j, i, 0] = -1e6; out[j, i, 1] = -1e6; out[j, i, 2] = 0; continue
             out[j, i, 0] = (p / f / tb + 1) * .5 * wb; out[j, i, 1] = (1 - q / f / (tb * hb / wb)) * .5 * hb
             out[j, i, 2] = f if d < FAR else 1e8
-            if wet: out[j, i, 2] = f * level / z if z < -1e-9 and level < 0 else 0
+            if wet: out[j, i, 2] = 1.025 * f * level / z if z < -1e-9 and level < 0 else 0      # a touch deeper, so whatever stands in it wins
 
 
 @njit(cache=True)
@@ -148,7 +148,22 @@ def rough(depth, out):
 
 
 @njit(parallel=True, cache=True)
-def fetch(rgb, depth, soft, land, near, far, scale, out, zout, sure, leafy, src):
+def trusty(depth, soft, out):
+    """How far each key pixel can be believed, 0 to 1. Low beside a solid outline, whose colour bleeds into what lies behind it,
+    and towards the key's own border, because reflections differ from key to key and must hand over gently."""
+    h, w = depth.shape
+    for j in prange(h):
+        for i in range(w):
+            lim = .97 * min(depth[j, i], 5e4); s = 1.
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    jj, ii = min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)
+                    if depth[jj, ii] < lim: s = min(s, .03 + .97 * min(soft[j, i], soft[jj, ii]))
+            e = min(min(min(i, w - 1 - i), min(j, h - 1 - j)) / (.07 * h), 1.); out[j, i] = s * max(e * e * (3 - 2 * e), .04)
+
+
+@njit(parallel=True, cache=True)
+def fetch(rgb, soft, trust, land, near, far, scale, out, zout, sure, leafy, src):
     """Colour and depth for each new pixel. zout is 0 where the key saw nothing for that place."""
     H, W = near.shape; h, w = land.shape[:2]; tol = .02
     for y in prange(H):
@@ -172,13 +187,7 @@ def fetch(rgb, depth, soft, land, near, far, scale, out, zout, sure, leafy, src)
                                 bd = e; b = n
             if b < 0 or bd > 1.6 * max(1., scale * scale):
                 zout[y, x] = 0; continue
-            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; leafy[y, x] = max(soft[j, i], 0.); src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
-            for dy in range(-1, 2):                                 # background right beside a silhouette is tinted by what stood in front
-                for dx in range(-1, 2):
-                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03 + .97 * leafy[y, x]
-            if soft[j, i] < 0: sure[y, x] = .03                     # relit across a shadow's edge: other keys know better
-            e = min(min(i, w - 1 - i), min(j, h - 1 - j)) / (.07 * h)    # fade out towards the key's own border: reflections differ from key to key
-            if e < 1: sure[y, x] *= max(e * e * (3 - 2 * e), .01)
+            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = trust[j, i]; leafy[y, x] = soft[j, i]; src[y, x] = b
             sx = i + (x + .5 - land[j, i, 0]) / scale; sy = j + (y + .5 - land[j, i, 1]) / scale
             fx, fy = int(math.floor(sx)), int(math.floor(sy)); wx[0], wx[1], wx[2], wx[3] = catmull(sx - fx); wy[0], wy[1], wy[2], wy[3] = catmull(sy - fy)
             for c in range(3):
@@ -226,15 +235,18 @@ def blend(cols, zs, sure, leafy, wt, inner, out, zout):
                         if zs[k, yy, xx] > 0:
                             for c in range(3):
                                 v = cols[k, yy, xx, c]; lo[c] = min(lo[c], v); hi[c] = max(hi[c], v)
-            acc[:] = 0; t = 0.0; zz = 0.0
+            acc[:] = 0; t = 0.0; zz = 0.0; seen = 0; best = 0.0; heavy = False
             for k in range(n):
                 q = zs[k, y, x]
                 if q <= 0 or q > far: continue
+                seen += 1; best = max(best, sure[k, y, x]); heavy = heavy or wt[k] > .66
                 g = (wt[k] + 1e-6) * sure[k, y, x]; t += g; zz += g * min(q, 1e8)
                 for c in range(3):
                     v = cols[k, y, x, c]
                     if got and not inner[k]: v = min(max(v, lo[c]), hi[c])
                     acc[c] += g * v
+            if best < .035 and 2 * seen <= n and not heavy:       # only the tinted rim of something that has moved on: leave it to patch
+                zout[y, x] = 0; continue
             zout[y, x] = zz / t
             for c in range(3): out[y, x, c] = acc[c] / t
 
@@ -269,7 +281,7 @@ class Warper:
         """Colour and depth of one key seen from cam. moved: where the key's moving points are now."""
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32); leafy = np.zeros((H, W), np.float32)
         carry(key['z'], key['glass'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
-        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], key['soft'], self.land, self.near, self.far, self.scale, rgb, z, sure, leafy, self.src)
+        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['soft'], key['trust'], self.land, self.near, self.far, self.scale, rgb, z, sure, leafy, self.src)
         return rgb, z, sure, leafy
 
     def frame(self, keys, cam, wt, inner, moved, swept=None, top=0):
