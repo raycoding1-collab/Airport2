@@ -47,6 +47,15 @@ def place(jj, ii, pos, b, out):
         o[0] = (p / f / tb + 1) * .5 * wb; o[1] = (1 - q / f / (tb * hb / wb)) * .5 * hb; o[2] = f
 
 
+@njit(cache=True)
+def project(pos, b):
+    out = np.empty((len(pos), 2), np.float32); tb, wb, hb = b[12], b[13], b[14]
+    for n in range(len(pos)):
+        x = pos[n, 0] - b[0]; y = pos[n, 1] - b[1]; z = pos[n, 2] - b[2]; f = max(-(b[5] * x + b[8] * y + b[11] * z), .05)
+        out[n, 0] = ((b[3] * x + b[6] * y + b[9] * z) / f / tb + 1) * .5 * wb; out[n, 1] = (1 - (b[4] * x + b[7] * y + b[10] * z) / f / (tb * hb / wb)) * .5 * hb
+    return out
+
+
 @njit(parallel=True, cache=True)
 def bins(land, H, W, near, far):
     """For every cell of the new image, the nearest and the farthest key pixel that landed in it."""
@@ -76,7 +85,7 @@ def catmull(t):
 
 
 @njit(parallel=True, cache=True)
-def fetch(rgb, depth, land, near, far, scale, out, zout, sure):
+def fetch(rgb, depth, land, near, far, scale, out, zout, sure, src):
     """Colour and depth for each new pixel. zout is 0 where the key saw nothing for that place."""
     H, W = near.shape; h, w = land.shape[:2]; tol = .02
     for y in prange(H):
@@ -100,7 +109,7 @@ def fetch(rgb, depth, land, near, far, scale, out, zout, sure):
                                 bd = e; b = n
             if b < 0 or bd > 1.6 * max(1., scale * scale):
                 zout[y, x] = 0; continue
-            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; lim = .97 * min(depth[j, i], 5e4)
+            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; src[y, x] = b; lim = .97 * min(depth[j, i], 5e4)
             for dy in range(-1, 2):                                 # background right beside a silhouette is tinted by what stood in front
                 for dx in range(-1, 2):
                     if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03
@@ -185,17 +194,23 @@ def patch(rgb, z):
 class Warper:
     def __init__(self, W, H, w, h, scale=1.):
         self.size = W, H; self.scale = scale                        # new pixels per key pixel
-        self.land = np.empty((h, w, 3), np.float64); self.near = np.empty((H, W), np.int64); self.far = np.empty((H, W), np.int64)
+        self.land = np.empty((h, w, 3), np.float64); self.src = np.zeros((H, W), np.int64); self.near = np.empty((H, W), np.int64); self.far = np.empty((H, W), np.int64)
 
     def one(self, key, cam, moved):
         """Colour and depth of one key seen from cam. moved: where the key's moving points are now."""
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32)
         carry(key['z'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
-        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], self.land, self.near, self.far, self.scale, rgb, z, sure)
+        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], self.land, self.near, self.far, self.scale, rgb, z, sure, self.src)
         return rgb, z, sure
 
-    def frame(self, keys, cam, wt, inner, moved):
-        got = [self.one(k, cam, m) for k, m in zip(keys, moved)]
+    def frame(self, keys, cam, wt, inner, moved, swept=None, top=0):
+        """swept: for the heaviest key, its moving points as the shutter opens and closes; gives self.vel for them."""
+        order = [i for i in range(len(keys)) if i != top] + [top]; got = [None] * len(keys)            # heaviest last, so self.src belongs to it
+        for i in order: got[i] = self.one(keys[i], cam, moved[i])
+        self.vel = None
+        if swept is not None:
+            i = order[-1]; h, w = self.land.shape[:2]; v = np.zeros((h * w, 2), np.float32); v[keys[i]['ij'][0] * w + keys[i]['ij'][1]] = swept
+            on = got[i][1] > 0; self.vel = np.where(on[..., None], v[self.src], 0)
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32)
         blend(np.stack([g[0] for g in got]), np.stack([g[1] for g in got]), np.stack([g[2] for g in got]), np.array(wt), np.array(inner), rgb, z)
         return rgb, z, patch(rgb, z)

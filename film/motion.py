@@ -166,7 +166,13 @@ def pose(t, shot=None, people=True):
     if people:
         mid = (shot or {}).get('mid', 0.)
         for me, folk in _state['crowd']:
-            p, turn = folk.at(t - mid); me.attributes['position'].data.foreach_set('vector', p.astype(np.float32).ravel()); me.attributes['turn'].data.foreach_set('value', turn.astype(np.float32)); me.update()
+            p, turn = folk.at(t - mid)
+            if (shot or {}).get('clear'):                          # nobody walks right past the lens
+                if 'near' not in _state or _state['near'][0] != shot['name']: import shots; _state['near'] = (shot['name'], np.array([shots.view(shot, q)['loc'] for q in np.linspace(0, shot['secs'], 30)]), {})
+                _, eye, hide = _state['near']
+                if me.name not in hide: hide[me.name] = np.any([(np.linalg.norm(folk.at(q - mid)[0] - e, axis=1) < shot['clear']) for q, e in zip(np.linspace(0, shot['secs'], 30), eye)], 0)
+                p[hide[me.name], 2] = -400
+            me.attributes['position'].data.foreach_set('vector', p.astype(np.float32).ravel()); me.attributes['turn'].data.foreach_set('value', turn.astype(np.float32)); me.update()
         for k in range(14):
             if not walker(k): continue
             me = bpy.data.objects[f'P{k:02d}'].data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)

@@ -85,13 +85,24 @@ class Shot:
     def frame(self, f):
         """Linear light and depth for frame f (fractions allowed)."""
         import motion
-        from warp import weights, pack
+        from blur import SHUTTER, camera_speed
+        from warp import weights, pack, project
         n = self.shot['every']; b = math.floor(f / n); p = f / n - b; t = f / FPS; cam = pack(shots.view(self.shot, t), self.W, self.H); use = []
         for i, w in enumerate(weights(p)):
             k = self.key((b + i - 1) * n)
             if k is not None and w > 1e-3: use.append((k, w, i in (1, 2) if p > 1e-6 else i == 1))
         moved = [motion.advance(k['pos'], k['ids'], k['t'], t, self.shot, self.folk) if len(k['ids']) else k['pos'] for k, _, _ in use]
-        return (*self.warp.frame([k for k, _, _ in use], cam, [w for _, w, _ in use], [i for _, _, i in use], moved), cam, t)
+        top = max(range(len(use)), key=lambda i: use[i][1]); k = use[top][0]; q = SHUTTER / 2; self.ends = [pack(shots.view(self.shot, t + s), self.W, self.H) for s in (-q, q)]; swept = None
+        if len(k['ids']):
+            a, b = (project(motion.advance(k['pos'], k['ids'], k['t'], t + s, self.shot, self.folk), c) for s, c in zip((-q, q), self.ends)); swept = np.nan_to_num(b - a); swept[np.abs(swept).max(1) > 400] = 0
+        rgb, z, left = self.warp.frame([k for k, _, _ in use], cam, [w for _, w, _ in use], [i for _, _, i in use], moved, swept, top)
+        vel = np.empty((self.H, self.W, 2), np.float32); camera_speed(z, cam, *self.ends, vel)
+        if self.warp.vel is not None: on = np.abs(self.warp.vel).max(-1) > 0; vel[on] = self.warp.vel[on]
+        self.vel = vel; return rgb, z, left, cam, t
+
+    def soften(self, x, z):
+        from blur import smear
+        out = np.empty_like(x); smear(x, np.minimum(z, 1e6), self.vel, 72 * self.scale, out); return out
 
 
 def folk(work):
@@ -123,14 +134,15 @@ def turning(sets, F, shot, f):
     """Day into dusk in linear light, each at its own exposure, then the lamps."""
     t = f / FPS; day, night = shot['grade'], shot['grade_to']; e = float(ramp((t - TURN['day'][0]) / (TURN['day'][1] - TURN['day'][0]))); x = 0.
     if e < 1:
-        rgb, z, _, cam, _ = sets[0][0].frame(f); x = F.light(rgb, z, cam, t, day, 0.) * (2. ** day[0] * (1 - e))
+        rgb, z, _, cam, _ = sets[0][0].frame(f); x = sets[0][0].soften(F.light(rgb, z, cam, t, day, 0.), z) * (2. ** day[0] * (1 - e))
     if e > 0:
         on = t >= TURN['lamps'][1] + .4; k = None if t <= TURN['lamps'][0] else sets[1][0].frame(f)
+        S = sets[1][0] if on else sets[2][0]
         if on: rgb, z, _, cam, _ = k
         else:
             rgb, z, _, cam, _ = sets[2][0].frame(f)
             if k is not None: rgb = rgb + (k[0] - rgb) * lit(np.minimum(z, 2e4), cam, t)[..., None]
-        x = x + F.light(rgb, z, cam, t, night, 1.) * (2. ** night[0] * e)
+        x = x + S.soften(F.light(rgb, z, cam, t, night, 1.), z) * (2. ** night[0] * e)
     x = x.astype(np.float32); g = (0., 0., day[2]); im = F.show(x, g, f)
     return im if e == 0 else (im * (1 - e) + F.show(x, (0., 0., night[2]), f) * e + .5).astype(np.uint8)
 
@@ -146,7 +158,7 @@ def make(work, shot, out, scale, a, b, tag='', still=None):
             if enc: enc.stdin.write(im.tobytes())
             continue
         rgb, z, left, cam, t = S.frame(f); holes = max(holes, left); g, e, look = grading(shot, t)
-        x = F.light(rgb, z, cam, t, g, float(shot.get('dusk') is True), shot.get('pale', False)); im = F.show(x, g, f)
+        x = S.soften(F.light(rgb, z, cam, t, g, float(shot.get('dusk') is True), shot.get('pale', False)), z); im = F.show(x, g, f)
         if e > 0: im = (im * (1 - e) + F.show(x, (g[0], g[1], look), f) * e + .5).astype(np.uint8)
         if still: from PIL import Image; Image.fromarray(im).save(f'{still}_{f:04d}.png')
         if enc: enc.stdin.write(im.tobytes())
