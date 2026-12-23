@@ -111,10 +111,8 @@ def uplights(trees):
     return merge(parts)
 
 
-def clear_people():
-    """Step anyone standing in the new stream or gardens to the nearest free floor."""
-    import bpy
-    me = bpy.data.objects['Crowd'].data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)
+def step_aside(v):
+    """Move anyone standing in the stream or gardens to the nearest free floor. Changes v in place."""
     from terminal import arm_angle
     r = np.hypot(v[:, 0], v[:, 1]); a = np.arctan2(v[:, 1], v[:, 0]); step = 2 * math.pi / ARMS
     k = np.round((a - arm_angle(r)) / step).astype(int) % ARMS; moved = 0
@@ -125,7 +123,13 @@ def clear_people():
         c = stream(r[i:i + 1], k[i])[0]; e = d[i] - c
         if abs(e) < 10.5:
             v[i, :2] = place(r[i:i + 1], np.array([c + math.copysign(10.6 + 2.5 * g.random(), e)]), k[i])[0]; moved += 1
-    me.vertices.foreach_set('co', v.ravel()); return moved
+    return moved
+
+
+def clear_people():
+    import bpy
+    me = bpy.data.objects['Crowd'].data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)
+    n = step_aside(v); me.vertices.foreach_set('co', v.ravel()); return n
 
 
 def build():

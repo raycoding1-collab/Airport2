@@ -64,6 +64,12 @@ vec3 nrm(){
 vec3 lit(vec3 c, vec3 n){
 #ifdef INDOOR
   float r = length(P.xy), room = smoothstep(236., 226., r);                     // lantern light, strongest around the fall
+#ifdef ARM
+  room = 1.; r = min(r, 60.); n = vec3(n.xy*.2, n.z);
+#endif
+#ifdef SHELL
+  room = 1.; r = min(r, 190.); n.z = mix(n.z, .35, smoothstep(180., 240., length(P.xy)));
+#endif
   vec3 warm = vec3(1.05,.66,.36) * (.20 + .75*exp(-r/120.)) * (.62 + .38*n.z + .25*max(dot(n.xy, -P.xy)/max(r,1.), 0.)) * mix(.62, 1., night);
   vec3 day = skyLight(vec3(0.,0.,1.), 6.) * exp(-r/95.) * (.35 + .65*max(n.z,0.)) * .9;
   return c * mix(ambient(n) + sunCol()*S*max(dot(n,sun),0.), warm + day + sunCol()*S*max(dot(n,sun),0.)*.5, room);
@@ -76,6 +82,11 @@ const FRAG = {
   solid: `void main(){ vec3 n = nrm(), c = C; float L = distance(P, cameraPosition);
 #ifdef INDOOR
     c *= .80 + .40*fbm(P.xy*.35 + P.z*.6);
+#endif
+#ifdef SHELL
+    float an = atan(P.y, P.x)*63./(2.*PI), rr = length(P.xy)*.085, near = 1./(1. + L*.012);                     // beams, drawn rather than modelled in the arms
+    float bm = max(smoothstep(.40, .47, abs(fract(an + rr) - .5)), smoothstep(.40, .47, abs(fract(an - rr) - .5)));
+    c = mix(c, vec3(.95,.90,.80), bm*(.35 + .65*near)*smoothstep(228., 240., length(P.xy)));
 #endif
 #ifdef WALLS
     float leaf = vn(vec2(dot(P.xy, vec2(-n.y,n.x))*2.6, P.z*1.5))*.5 + vn(P.xy*4. + P.z*5.)*.5, hang = vn(vec2(dot(P.xy, vec2(-n.y,n.x))*.45, 3.));
@@ -98,6 +109,10 @@ const FRAG = {
     vec3 n = normalize(vec3((a-ax)*.075*k, (a-ay)*.075*k, 1.)), r = reflect(v, n); r.z = abs(r.z) + .002;
     float f = .03 + .97*pow(1. - max(dot(n,-v),0.), 5.), az = atan(r.y, r.x), h = .05 + .20*pow(vn(vec2(az*7.+3., 1.)), 1.5) + .05*vn(vec2(az*31., 2.));
     vec3 hill = mix(vec3(.13,.12,.10), vec3(.020,.024,.032), night), s = mix(hill, skyLight(r, 1.5), smoothstep(h-.015, h+.015, r.z));
+#ifdef ARM
+    s = mix(vec3(.05,.085,.09), vec3(.60,.46,.30)*mix(.7, 1., night), smoothstep(.42,.75, vn(vec2(az*9., r.z*5.)))*.8);
+#endif
+   
     vec3 c = C*(ambient(vec3(0,0,1)) + sunCol()*S*.25) + s*f + sunCol()*S*pow(max(dot(r,sun),0.), 420.)*2.; gl_FragColor = vec4(tone(air(c, P)), 1.); }`,
   fall: `uniform float gate; void main(){ float t = time, speed = 9.;
     float a = vn(vec2(F.x*1.5, F.y*.07 - t*speed*.07))*.55 + vn(vec2(F.x*3.9+7., F.y*.17 - t*speed*.17))*.30 + vn(vec2(F.x*.33, F.y*.05 - t*speed*.05))*.30;
@@ -110,7 +125,7 @@ const FRAG = {
 };
 const U = { time: { value: 0 }, night: { value: 0 }, flow: { value: 1 }, sun: { value: new THREE.Vector3(...[Math.cos, Math.sin].map(f => f(Math.PI / 3) * Math.cos(.2269)), Math.sin(.2269)) }, sky: { value: null }, dusk: { value: null } };
 const see = new Set(['glass', 'fall', 'foam']);
-const indoor = new Set(['Terraces', 'Moss', 'Lattice', 'Columns', 'Walkways', 'Pit', 'Deck', 'Handrail', 'Roof shell']);
+const indoor = new Set(['Terraces', 'Moss', 'Lattice', 'Columns', 'Walkways', 'Pit', 'Deck', 'Handrail', 'Roof shell']), arm = new Set(['Arm floor', 'Arm stone', 'Arm streams', 'Arm moss', 'Arm benches', 'Floors']);
 const material = (kind, flat, gate = 0, tags = []) => new THREE.ShaderMaterial({ uniforms: { ...U, gate: { value: gate } }, defines: Object.fromEntries([flat && 'FLAT', ...tags].filter(Boolean).map(k => [k, 1])), vertexShader: VERT, fragmentShader: HEAD + FRAG[kind],
   side: THREE.DoubleSide, transparent: see.has(kind), depthWrite: !see.has(kind) });
 
@@ -118,6 +133,7 @@ const material = (kind, flat, gate = 0, tags = []) => new THREE.ShaderMaterial({
 const views = [   // name, camera, target, vertical field of view
   ['Plateau', [2420, -980, 430], [0, 40, 10], 40], ['Sunrise gap', [-1120, -2380, 210], [-40, 0, 60], 37], ['Halo', [-265, -330, 262], [10, 20, 120], 46],
   ['Gates', [-318, -560, 24], [-130, -330, 20], 46], ['Lake', [372, -196, 1], [70, -24, 74], 58], ['Hall', [-47, -101, 7.5], [0, 0, 15], 62],
+  ['Garden arm', [301.6, -283.6, 3.1], [221, -245, 6.5], 62],
   ['Waterfalls', [1790, -760, -30], [1480, -560, -28], 44], ['Runway', [-1180, -1105, 47], [-560, -1405, 24], 46],
 ];
 const route = [[2420, -980, 430, 0, 40, 10], [1960, -1010, 60, 1400, -300, -10], [1500, -1330, 10, 700, -1300, -20], [420, -2050, 120, 0, -200, 20], [-1000, -2250, 220, -40, 0, 60], [-1160, -1190, 90, -300, -200, 40],
@@ -147,7 +163,7 @@ if (renderer) {
   function go(i) { stopTour(); mark(i); const [, p, q, f] = views[i];
     const a = { p: cam.position.clone(), q: ctl.target.clone(), f: fov, t: 0 }, b = { p: new THREE.Vector3(...p), q: new THREE.Vector3(...q), f };
     if (calm) { cam.position.copy(b.p); ctl.target.copy(b.q); fov = f; lens(); return; }
-    const near = a.p.distanceTo(b.p); fly = { a, b, T: Math.min(4.5, 1.6 + near / 900), lift: near > 300 ? near * .16 + (i === 5 || inside() ? 160 : 0) : 0 }; }
+    const near = a.p.distanceTo(b.p); fly = { a, b, T: Math.min(4.5, 1.6 + near / 900), lift: near > 300 ? near * .16 + (i === 5 || i === 6 || inside() ? 160 : 0) : 0 }; }
   const inside = () => Math.hypot(cam.position.x, cam.position.y) < 225 && cam.position.z < 30;
   const mark = i => [...$('places').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
   $('places').innerHTML = views.map(v => `<button>${v[0]}</button>`).join('');
@@ -186,7 +202,7 @@ if (renderer) {
       g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, m.idx, m.nf * 3), 1));
       if (m.uv !== undefined) g.setAttribute('flowUV', new THREE.BufferAttribute(new Float32Array(buf, m.uv, m.nv * 2), 2));
       if (!m.flat) g.computeVertexNormals();
-      const model = m.name.startsWith('model '), gate = m.name === 'Dam falls' ? 1 : 0, tags = [indoor.has(m.name) && 'INDOOR', m.name === 'Terraces' && 'WALLS', m.name === 'Dam' && 'ARCADE'].filter(Boolean), key = m.mat + m.flat + gate + model + tags;
+      const model = m.name.startsWith('model '), gate = m.name === 'Dam falls' ? 1 : 0, tags = [(indoor.has(m.name) || arm.has(m.name)) && 'INDOOR', arm.has(m.name) && 'ARM', m.name === 'Terraces' && 'WALLS', m.name === 'Roof shell' && 'SHELL', m.name === 'Dam' && 'ARCADE'].filter(Boolean), key = m.mat + m.flat + gate + model + tags;
       mats[key] ||= material(m.mat, m.flat || model, gate, tags);
       if (model) { models[m.name.slice(6)] = [g, mats[key]]; continue; }
       const o = new THREE.Mesh(g, mats[key]); o.matrixAutoUpdate = false; o.renderOrder = { foam: 1, glass: 3, fall: 4 }[m.mat] || 0; scene.add(o);
@@ -204,20 +220,20 @@ if (renderer) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uw', new THREE.Float32BufferAttribute(u, 3)); g.setIndex(ix); g.instanceCount = n;
     g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(buf, t.at, t.n * 4), 4)); g.setAttribute('tag', new THREE.InstancedBufferAttribute(new Uint8Array(buf, t.tag, t.n * 4), 4));
     const m = new THREE.ShaderMaterial({ uniforms: { ...U, leaf: { value: leaf } }, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 at, tag; attribute vec3 uw; varying vec3 P; varying vec2 Q; varying float S, T, H;
-        void main(){ float a = fract(at.x*.137 + at.y*.311)*6.283, c = cos(a), s = sin(a); vec3 p = position*at.w; p.xy = mat2(c,s,-s,c)*p.xy; P = p + at.xyz; vec3 v = normalize(cameraPosition - at.xyz);
+      vertexShader: `attribute vec4 at, tag; attribute vec3 uw; varying vec3 P; varying vec2 Q; varying float S, T, H, I;
+        void main(){ I = tag.z/255.; float a = fract(at.x*.137 + at.y*.311)*6.283, c = cos(a), s = sin(a); vec3 p = position*at.w; p.xy = mat2(c,s,-s,c)*p.xy; P = p + at.xyz; vec3 v = normalize(cameraPosition - at.xyz);
           T = uw.z > .5 ? smoothstep(.25, .5, abs(v.z)) : 1.; H = position.z/20.; Q = vec2((uw.x + tag.x)/4., uw.y); S = tag.y/255.; gl_Position = projectionMatrix*viewMatrix*vec4(P,1.); }`,
-      fragmentShader: COMMON + `uniform sampler2D leaf; varying vec3 P; varying vec2 Q; varying float S, T, H;
-        void main(){ vec4 t = texture2D(leaf, Q); if (t.a*T < .32) discard; vec3 c = t.rgb*t.rgb*mix(vec3(1.15), vec3(.80,.62,.55), smoothstep(150., 120., length(P.xy))*step(P.z, 60.)); gl_FragColor = vec4(tone(air(c*(ambient(vec3(0,0,1))*(.45+.7*H) + sunCol()*S*(.25+.55*H)), P)), 1.); }` });
+      fragmentShader: COMMON + `uniform sampler2D leaf; varying vec3 P; varying vec2 Q; varying float S, T, H, I;
+        void main(){ vec4 t = texture2D(leaf, Q); if (t.a*T < .32) discard; vec3 c = t.rgb*t.rgb*mix(vec3(1.15), vec3(.80,.62,.55), smoothstep(150., 120., length(P.xy))*step(P.z, 60.)); gl_FragColor = vec4(tone(air(c*mix(ambient(vec3(0,0,1))*(.45+.7*H) + sunCol()*S*(.25+.55*H), vec3(1.0,.74,.48)*(1.05-.75*H) + skyLight(vec3(0,0,1),6.)*.5*H, I), P)), 1.); }` });
     const o = new THREE.Mesh(g, m); o.frustumCulled = false; scene.add(o);
   }
   function people(t, buf, folk) {                                  // billboards that turn about the vertical to face the viewer
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 0, 2, -.5, 0, 2], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = t.n;
     g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(buf, t.at, t.n * 4), 4)); g.setAttribute('tag', new THREE.InstancedBufferAttribute(new Uint8Array(buf, t.tag, t.n * 4), 4));
     const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, folk: { value: folk } }, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 at, tag; varying vec3 P; varying vec2 Q; varying float S; void main(){ vec2 d = normalize(cameraPosition.xy - at.xy + .001); vec3 p = vec3(vec2(-d.y, d.x)*position.x, position.z)*at.w; P = p + at.xyz;
+      vertexShader: `attribute vec4 at, tag; varying vec3 P; varying vec2 Q; varying float S, I; void main(){ I = tag.z/255.; vec2 d = normalize(cameraPosition.xy - at.xy + .001); vec3 p = vec3(vec2(-d.y, d.x)*position.x, position.z)*at.w; P = p + at.xyz;
         Q = vec2((tag.x + .5 + position.x)/14., position.z/2.); S = tag.y/255.; gl_Position = projectionMatrix*viewMatrix*vec4(P, 1.); }`,
-      fragmentShader: COMMON + `uniform sampler2D folk; varying vec3 P; varying vec2 Q; varying float S; void main(){ vec4 t = texture2D(folk, Q); if (t.a < .4) discard; float room = smoothstep(236., 226., length(P.xy)) * step(P.z, 60.);
+      fragmentShader: COMMON + `uniform sampler2D folk; varying vec3 P; varying vec2 Q; varying float S, I; void main(){ vec4 t = texture2D(folk, Q); if (t.a < .4) discard; float room = max(smoothstep(236., 226., length(P.xy)), I) * step(P.z, 60.);
         vec3 l = mix(ambient(vec3(0,0,1)) + sunCol()*S*.35, vec3(.85,.62,.42), room); gl_FragColor = vec4(tone(air(t.rgb*t.rgb*l*1.2, P)), 1.); }` }));
     o.frustumCulled = false; scene.add(o);
   }
