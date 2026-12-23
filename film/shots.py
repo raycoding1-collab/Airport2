@@ -13,31 +13,31 @@ def polar(deg, r, z): return r * math.cos(math.radians(deg)), r * math.sin(math.
 
 # path: (share of the shot, camera, looking at, lens). grade: exposure, mist, look. every: frames between key frames.
 SHOTS = [
-    dict(name='gorge', job=SUNLIT, secs=9.0, every=4, spp=6, grade=(-.45, .36, 'High Contrast'), pale=True, dawn=(1.9, 7.5), path=[
+    dict(name='gorge', job=SUNLIT, secs=9.0, every=6, spp=4, grade=(-.45, .36, 'High Contrast'), pale=True, dawn=(1.9, 7.5), path=[
         (0, (-1010, -3050, -62), (-640, -1500, -20), 30), (.45, (-960, -2620, -20), (-500, -1300, 0), 30), (1, (-900, -2130, 190), (-60, 0, 40), 28)]),
-    dict(name='falls', job=SUNLIT, secs=4.5, every=3, spp=6, grade=(-.55, .55, 'High Contrast'), path=[
+    dict(name='falls', job=SUNLIT, secs=4.5, every=6, spp=4, grade=(-.55, .55, 'High Contrast'), path=[
         (0, polar(105.5, 1775, -58), polar(94, 1590, -34), 25), (1, polar(99.5, 1812, -34), polar(87, 1590, -30), 25)]),
-    dict(name='train', job=SUNLIT, secs=4.0, every=2, spp=6, grade=(-.35, .30, 'High Contrast'), pale=True, path=[
+    dict(name='train', job=SUNLIT, secs=4.0, every=4, spp=4, grade=(-.35, .30, 'High Contrast'), pale=True, path=[
         (0, (-800, -1905, 6), (-630, -1500, -8), 30), (1, (-772, -1850, 4), (-625, -1490, -8), 32)]),
-    dict(name='ring', job=SUNLIT, secs=6.0, every=3, spp=6, grade=(0, .8, 'High Contrast'), path=[
+    dict(name='ring', job=SUNLIT, secs=6.0, every=4, spp=4, grade=(0, .8, 'High Contrast'), path=[
         (0, (-1200, -1086, 68), (-655, -1370, 22), 24), (1, (-1166, -1126, 60), (-525, -1410, 22), 24)],
         aircraft={'Blended wing.027': dict(speed=66., radius=1507., t0=-6.6, since=-.7, climb=-5.2, floor=-26.6), 'Blended wing.025': dict(speed=60., radius=1500., t0=-14., climb=0.), 'Blended wing.028': dict(speed=75., radius=1530., climb=6.)}),
-    dict(name='gates', secs=4.5, every=4, spp=6, grade=(0, .8, 'High Contrast'), path=[
+    dict(name='gates', secs=4.5, every=5, spp=4, grade=(0, .8, 'High Contrast'), path=[
         (0, (-378, -618, 13), (-128, -318, 22), 24), (1, (-312, -556, 25), (-124, -322, 20), 24)],
         aircraft={'Blended wing.022': dict(speed=9., radius=731.)}),
-    dict(name='canyon', secs=5.5, every=2, spp=5, grade=(0, .8, 'High Contrast'), path=[
+    dict(name='canyon', secs=5.5, every=3, spp=4, grade=(0, .8, 'High Contrast'), path=[
         (0, (432, -187, -3.4), (90, -42, 56), 18), (1, (346, -184, -1.8), (56, -20, 80), 18)]),
-    dict(name='halo', job=SUNLIT, secs=6.5, every=3, spp=6, grade=(0, .8, 'High Contrast'), path=[
+    dict(name='halo', job=SUNLIT, secs=6.5, every=4, spp=4, grade=(0, .8, 'High Contrast'), path=[
         (0, (-128, -196, 104), (0, 0, 116), 24), (.5, (-190, -258, 190), (2, 6, 128), 24), (1, (-262, -322, 276), (12, 24, 136), 24)]),
     dict(name='dive', secs=7.5, every=2, spp=4, grade=(.1, .6, 'High Contrast'), grade_in=(1.2, .6, 'Medium High Contrast'), clear=9, steer=[   # pitch down, heading
         (0, (8, 17, 335), 86, 245, 18), (.28, (3, 7, 222), 90, 245, 18), (.56, (0, 0, 84), 90, 245, 18), (.74, (0, -.5, 33), 74, 245, 18), (.87, (-4.5, -9.6, 12), 26, 245, 18), (1, (-13.5, -29, 7.6), 2, 245, 18)]),
-    dict(name='hall', secs=6.5, every=3, spp=6, grade=(1.2, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
+    dict(name='hall', secs=6.5, every=4, spp=5, grade=(1.2, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
         (0, (-57, -122, 6.4), (0, 0, 16.5), 17.5), (1, (-43, -92, 11.5), (0, 0, 18.5), 17.5)]),
-    dict(name='concourse', secs=4.5, every=3, spp=6, grade=(1.4, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
+    dict(name='concourse', secs=4.5, every=4, spp=5, grade=(1.4, .8, 'Medium High Contrast'), inside=True, clear=17, path=[
         (0, (309, -287, 3.6), (226, -247, 6.5), 20), (1, (297, -281.5, 3.9), (215, -243, 6.8), 20)]),
-    dict(name='night', secs=8.0, every=6, spp=6, grade=(-.1, .9, 'High Contrast'), grade_to=(1.9, .5, 'Medium High Contrast'), dusk='turn', path=[
+    dict(name='night', secs=8.0, every=6, spp=4, grade=(-.1, .9, 'High Contrast'), grade_to=(.3, .5, 'Medium High Contrast'), dusk='turn', path=[
         (0, (2380, -1060, 400), (0, 20, 5), 28), (1, (2440, -900, 452), (0, 40, 10), 28)]),
-    dict(name='dusk', secs=8.0, every=4, spp=6, grade=(1.7, .5, 'Medium High Contrast'), dusk=True, path=[
+    dict(name='dusk', secs=8.0, every=5, spp=4, grade=(.2, .5, 'Medium High Contrast'), dusk=True, path=[
         (0, (-560, -690, 205), (30, 50, 58), 27), (1, (-790, -900, 330), (30, 60, 42), 27)]),
 ]
 for _s in SHOTS: _s['mid'] = _s['secs'] / 2

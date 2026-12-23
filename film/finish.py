@@ -50,6 +50,11 @@ def bloom(x):
     return zoom(g, (h / g.shape[0], w / g.shape[1], 1), order=1)[:h, :w]
 
 
+def blue(x, wb=(.86, .97, 1.17), sat=1.3):
+    """Blue hour: a cooler white, so the lamps read warm, and a little more colour in the last of the sky."""
+    l = (x @ np.array([.2126, .7152, .0722], np.float32))[..., None]; return np.maximum(l + (x - l) * sat, 0) * np.array(wb, np.float32)
+
+
 class Finish:
     def __init__(self, work):
         from fog import Mist
@@ -58,6 +63,7 @@ class Finish:
     def light(self, rgb, z, cam, t, grade, dusk=0., pale=False):
         """Scene light with the air in front of it, still linear."""
         f = self.mist(z, cam, t, grade[1], dusk, pale); x = rgb * f[..., 3:] + f[..., :3]; x += .10 * bloom(x)
+        if dusk: x = blue(x)
         if pale:
             l = x @ np.array([.2126, .7152, .0722], np.float32); x = np.maximum(l[..., None] + (x - l[..., None]) * 1.22, 0)
         return x.astype(np.float32)

@@ -24,9 +24,15 @@ im = s.render.image_settings; im.media_type = 'MULTI_LAYER_IMAGE'; im.file_forma
 state = {'dusk': False}; state['lamp'] = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value
 
 
+GLOW = dict(dusk=9., arcade=30.)                                  # at dusk the building's own light carries the picture: how far it is turned up
+state['own'] = {m.name: (n.inputs['Emission Strength'], n.inputs['Emission Strength'].default_value) for m in bpy.data.materials if m.node_tree and m.name != 'Arcade light'
+                for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED' and n.inputs['Emission Strength'].default_value > 0}
+
+
 def set_dusk(on):
     if on == state['dusk']: return
     state['dusk'] = on
+    for q, v in state['own'].values(): q.default_value = v * (GLOW['dusk'] if on else 1)
     bpy.data.objects['Sun'].hide_render = on
     next(n for n in s.world.node_tree.nodes if n.type == 'TEX_ENVIRONMENT').image = bpy.data.images['dusk.exr' if on else 'sky.exr']
 
@@ -34,7 +40,7 @@ def set_dusk(on):
 def set_lamps(k):
     """Share of the dam's arch lamps' light, so they can be switched on in the film. Applied to the current day or dusk level."""
     g = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
-    v = state['lamp'] * (6 if state['dusk'] else 1) * k
+    v = state['lamp'] * (GLOW['arcade'] if state['dusk'] else 1) * k
     if g.default_value != v: g.default_value = v
 
 

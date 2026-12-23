@@ -2,7 +2,7 @@
 
 Usage: python build.py jobs WORKDIR SHOT [SCALE] [T0 T1]        queue a shot's key frames for server.py
        python build.py make WORKDIR SHOT OUT.mp4 [SCALE] [T0 T1] build every frame between them and encode
-SCALE shrinks everything for tests. Keys lie every shot['every'] frames, two extra on each side for the blend.
+SCALE shrinks everything for tests; SPARSE=3 in the environment uses every third key, for a rough cut. Keys lie every shot['every'] frames, two extra on each side for the blend.
 """
 import json, math, os, subprocess, sys, time
 import numpy as np
@@ -31,7 +31,7 @@ def jobs(work, shot, scale, a, b, tag='', **k):
         out = spot(work, shot, f, scale, tag)
         if os.path.exists(out + '.exr'): continue
         w, h = key_size(scale); j = dict(out=out, shot=shot['name'], t=f / FPS, w=w, h=h, tan=shots.view(shot, f / FPS)['tan'] * w / round(shots.W * scale), spp=shot['spp'], seed=f + 100, index=True, **shot.get('job', {}), **k)
-        p = f"{work}/jobs/k_{shots.SHOTS.index(shot):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
+        p = f"{work}/jobs/k_{next(i for i, s in enumerate(shots.SHOTS) if s['name'] == shot['name']):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
     print(f"{shot['name']}{tag}: {n} keys queued of {len(ks)}")
 
 
@@ -167,6 +167,6 @@ def make(work, shot, out, scale, a, b, tag='', still=None):
 
 
 if __name__ == '__main__':
-    mode, work, name = sys.argv[1:4]; shot = shots.BY[name]; rest = sys.argv[4:]; out = rest.pop(0) if mode == 'make' else None
+    mode, work, name = sys.argv[1:4]; shot = shots.BY[name]; shot = dict(shot, every=shot['every'] * int(os.environ.get('SPARSE', 1))); rest = sys.argv[4:]; out = rest.pop(0) if mode == 'make' else None
     scale = float(rest[0]) if rest else 1.; a, b = (int(rest[1]), int(rest[2])) if len(rest) > 2 else (0, shots.frames(shot))
     queue(work, shot, scale, a, b) if mode == 'jobs' else make(work, shot, out, scale, a, b)
