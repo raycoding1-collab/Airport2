@@ -141,15 +141,15 @@ def build():
             if rng.random() < .10:
                 continue
             h = float(arm_half(np.array([r]))[0])
-            edge, spot, on = (place(np.array([float(q)]), np.array([-(h + e)]), k)[0] for q, e in ((r, 2), (r, 58), (r + 1, 58)))
+            edge, spot, on = (place(np.array([float(q)]), np.array([-(h + e)]), k)[0] for q, e in ((r, -7), (r, 50), (r + 1, 50)))
             face = edge - spot; ahead = on - spot
             face, ahead = face / np.linalg.norm(face), ahead / np.linalg.norm(ahead)
-            d = face * .80 + ahead * .60                        # nosed in at an angle, so it can roll out forwards
+            d = face * .87 + ahead * .50                        # nosed in at an angle, so it can roll out forwards
             kind = bwb if (i + k) % 3 else jet
             put(kind, (*spot, .02), math.atan2(d[1], d[0])); count += 1
             half = 18.5 if kind is bwb else 29.0
             nose = spot + d / np.linalg.norm(d) * (half - 9) + np.array([-d[1], d[0]]) * 3.0
-            a, b = np.r_[edge, 5.2], np.r_[nose, 5.0]
+            a, b = np.r_[edge, 6.6], np.r_[nose, 5.2]
             bridges.append((a, b, 1.7)); bridges.append((a * .35 + b * .65 - [0, 0, 1], (a * .35 + b * .65) * [1, 1, 0], .5))
     add_mesh('Jet bridges', *merge([tubes(np.array([a]), np.array([b]), w, 12) for a, b, w in bridges]), principled('Bridge', (.70, .70, .68), .35, Metallic=.3)[0])
     for deg, kind in ((20, bwb), (96, jet), (171, bwb), (262, bwb)):    # taxi ring

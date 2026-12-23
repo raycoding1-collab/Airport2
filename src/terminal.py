@@ -10,7 +10,7 @@ ARMS, R_HUB, R_TIP = 6, 235.0, 640.0
 R_EYE = 17.0            # oculus: the waterfall drops through here
 SWEEP = math.radians(40)
 GOLDEN = math.pi * (3 - math.sqrt(5))
-EAVE = 7.0
+EAVE = 15.0
 
 
 def arm_angle(r):
@@ -30,14 +30,14 @@ def roof(x, y):
     t = np.clip((r - 150) / (R_TIP - 150), 0, 1)
     half = 92 - 34 * smooth(0, .45, t) + 20 * np.exp(-((t - .66) / .20) ** 2)   # a leaf: waist, belly, point
     half = half * np.clip(1 - np.clip((t - .55) / .45, 0, 1) ** 2.1, 0, 1)
-    ridge = 44 - 21 * smooth(0, .85, t)
+    ridge = 50 - 21 * smooth(0, .85, t)
     d = d + .16 * half                                          # crest sits towards the leading edge
     q = np.clip(np.where(d > 0, d / np.maximum(1.16 * half, 1e-3), -d / np.maximum(.84 * half, 1e-3)), 0, 3)
     arm_f = 1 - q
     c = np.clip(1 - q, 0, 1)
     arm = EAVE + (ridge - EAVE) * (.62 * c ** .85 + .38 * c ** 2.6)   # sharp crest, wide low eaves
     qh = r / R_HUB
-    dome = EAVE + 60 * np.clip(1 - qh ** 2.4, 0, 1) ** .72
+    dome = EAVE + 54 * np.clip(1 - qh ** 2.4, 0, 1) ** .72
     funnel = 1 - smooth(R_EYE, 92, r)                           # roof dips to feed the oculus
     dome = dome - 30 * funnel ** 1.6
     arm = np.where((arm_f > 0) & (r > 60), arm, 0); dome = np.where(qh < 1, dome, 0)
@@ -83,7 +83,7 @@ def is_glass(q, r):
 def scales(spacing=4.5):
     """Overlapping kite-shaped scales, laid out like seeds in a sunflower."""
     x, y, z, r, f, q = seeds(spacing)
-    ok = f > spacing * .55
+    ok = f > spacing * 1.0
     x, y, z, r, f, q = x[ok], y[ok], z[ok], r[ok], f[ok], q[ok]
     nn = normal(x, y)
     down = np.stack([nn[:, 0] * nn[:, 2], nn[:, 1] * nn[:, 2], nn[:, 2] ** 2 - 1], -1)

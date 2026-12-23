@@ -57,16 +57,12 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 
 ## How to work on it
 
-Run in order, each reading the previous file (whole chain about 15 s):
+Sky, only when the light changes (about 15 s): `python src/sky.py OUT 1536`
 
-    python src/sky.py OUT 1536                      # sky, about 15 s; only when the light changes
-    python src/landform.py site.blend OUT.exr
-    python src/terminal.py site.blend a1.blend
-    python src/airside.py a1.blend a2.blend
-    python src/nature.py a2.blend a3.blend 0.5      # last value is forest density; use 1.0 for finals
-    python src/hall.py a3.blend a4.blend
-    python src/aircraft.py a4.blend a5.blend
-    python src/preview.py a5.blend view.png hero|ring|plan|roof|hall|gates 720 14
+Whole scene (about 15 s): `src/build.sh WORKDIR /full/path/OUT.exr 0.5` writes `WORKDIR/airport.blend`.
+The last value is forest density; use 1.0 for finals.
+
+One view (about 10-20 s): `python src/preview.py WORKDIR/airport.blend view.png hero|ring|plan|roof|hall|gates 720 14`
 
 - Terminal roof method: one height field, a smooth union of the hub and six spiral arms, so
   there are no seams. Scales and roof beams share the same golden-angle points.

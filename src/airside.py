@@ -86,8 +86,8 @@ def build():
     yellow = principled('Guide line', (.80, .52, .03), .5)[0]
     steel = principled('Mullion', (.75, .75, .73), .3, Metallic=.6)[0]
     glass = arch_glass('Facade glass', (.86, .94, .92))
-    amber = principled('Interior glow', (.9, .7, .45), .6, Emission_Color=(1, .62, .28, 1), Emission_Strength=1.6)[0]
-    deck, apron, line, panes, posts, glow, taxi = [], [], [], [], [], [], []
+    amber = principled('Interior glow', (.9, .7, .45), .6, Emission_Color=(1, .62, .28, 1), Emission_Strength=7.0)[0]
+    deck, apron, line, panes, posts, glow, taxi, floors = ([] for _ in range(8))
     ang = np.linspace(0, 2 * math.pi, 1441)
     disc = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)
     deck.append(ribbon(disc(40), disc(R_HUB + 12), DECK + .3, -9))
@@ -102,13 +102,15 @@ def build():
         mid = -(ha + 9 + .82 * reach)
         line.append(ribbon(place(ra, mid - .35, k), place(ra, mid + .35, k), DECK + .06))
         rf = np.linspace(R_HUB - 8, R_TIP - 14, 240)
-        hf = np.maximum(arm_half(rf) - 6, .5)
+        hf = np.maximum(arm_half(rf) - 9, .5)
         for side in (-1, 1):
             p = place(rf, side * hf, k)
             top = np.maximum(roof(p[:, 0], p[:, 1])[0] - 1.2, EAVE - 1.5)
             panes.append(wall(p, DECK + .3, top)); posts.append(fins(p, DECK + .3, top))
-            q = place(rf, side * np.maximum(hf - 9, .3), k)
-            glow.append(ribbon(q, place(rf, side * np.maximum(hf - 10.5, .2), k), DECK + 5.2))
+            for level in (5.4, 10.6):                           # upper floors, with a lit soffit
+                q, w = place(rf, side * np.maximum(hf - 5, .3), k), place(rf, side * np.maximum(hf - 26, .1), k)
+                floors.append(ribbon(q, w, DECK + level + .7, DECK + level))
+                glow.append(ribbon(place(rf, side * np.maximum(hf - 6, .3), k), place(rf, side * np.maximum(hf - 7.2, .2), k), DECK + level - .06))
         c, m = exit_curve(k)
         taxi.append(ribbon(c - 16 * m, c + 16 * m, .55, -9))
         line.append(ribbon(c - .4 * m, c + .4 * m, .62))
@@ -126,7 +128,7 @@ def build():
             panes.append(wall(p, DECK + .3, top)); posts.append(fins(p, DECK + .3, top))
     taxi.append(ribbon(disc(R_TAXI0), disc(R_TAXI1), .5, -9))
     line.append(ribbon(disc((R_TAXI0 + R_TAXI1) / 2 - .4), disc((R_TAXI0 + R_TAXI1) / 2 + .4), .58))
-    for name, parts, mat in (('Deck', deck, stone), ('Aprons', apron, concrete), ('Taxiways', taxi, asphalt),
+    for name, parts, mat in (('Deck', deck, stone), ('Floors', floors, stone), ('Aprons', apron, concrete), ('Taxiways', taxi, asphalt),
                              ('Guide lines', line, yellow), ('Facade glass', panes, glass), ('Mullions', posts, steel),
                              ('Interior glow', glow, amber)):
         add_mesh(name, *merge(parts), mat, False)
