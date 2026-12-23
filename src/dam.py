@@ -58,6 +58,13 @@ def dam_wall():
     return v.reshape(-1, 3), np.stack([i[:, :-1], j[:, :-1], j[:, 1:], i[:, 1:]], -1).reshape(-1, 4)
 
 
+def caps():
+    """Close the tops of the buttresses, which stand out beyond the crest rim."""
+    u = np.unique(np.r_[np.linspace(-.5, .5, 27), [-.36, -.41, .36, .41]])[:-1]; uu = np.concatenate([b + u + .5 for b in range(BAYS)]); a = uu / BAYS * 2 * math.pi; z = np.full(len(a), CREST - .2)
+    v = np.concatenate([polar(a, np.full(len(a), R_OUT - .5), z), polar(a, R_OUT + face(np.tile(u, BAYS), z), z)]); i = np.arange(len(a)); j = np.roll(i, -1); n = len(a)
+    return v, np.stack([i, i + n, j + n, j], -1)
+
+
 def surrounds(n=48):
     """A carved stone ring lining each arch, from its sill over the crown and down again."""
     bay = 2 * math.pi * R_OUT / BAYS; half, rise = .33 * bay, 8.0; spring = CREST - 5 - rise; sill = LAKE_Z + 5.4
@@ -194,7 +201,7 @@ def build():
     concrete_look(concrete)
     pale = principled('Bridge deck', (.66, .65, .62), .5)[0]
     warm = principled('Arcade light', (1, .7, .4), .5, Emission_Color=(1, .58, .25, 1), Emission_Strength=11.0)[0]
-    add_mesh('Dam', *dam_wall(), concrete, False)
+    add_mesh('Dam', *dam_wall(), concrete, False); add_mesh('Buttress caps', *caps(), concrete, False)
     ang = np.linspace(0, 2 * math.pi, 1441); c = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)
     add_mesh('Arch surrounds', *surrounds(), principled('Arch stone', (.47, .44, .38), .75)[0], False)
     add_mesh('Arcade lights', *arch_lights(), warm, False)
