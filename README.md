@@ -19,6 +19,20 @@ All ten are 3840 × 2160. Select one to see it full size.
 [![The dam by lamplight](renders/night.jpg)](renders/night.jpg)
 The dam by lamplight
 
+## Open the model
+
+Open `cloudwater.blend` in Blender 5.2 or newer. Older versions cannot rebuild its surfaces.
+
+- Each 4K view has its own camera, named `View edge`, `View hall` and so on. Select one and press Ctrl+Numpad 0 to look
+  through it, then F12 to render it at 4K.
+- Trees, garden plants and people are hidden in the viewport so it stays responsive. They appear in renders. To show them, turn
+  on the screen icon of the `Instances` modifier on objects such as `Forest`.
+- Rendering a view needs about 9 GB of memory.
+- The 4K images get their mist, sunbeams and brightness afterwards from `src/mist.py`, so a plain render looks clearer, and
+  darker indoors. To match them, set Exposure under Render > Color Management to 1.2 for the hall or 1.4 for the garden arm.
+- For dusk, hide `Sun` from renders, choose `dusk.exr` as the image in the World's Environment Texture, and set Exposure to 1.7.
+- Trees and hanging plants have fewer leaves than in the 4K images, to keep the file under GitHub's size limit.
+
 ## Build it
 
 Needs Python 3.13 with the packages below and about 15 GB of memory. No GPU required.

@@ -174,6 +174,11 @@ def main(src, out, share=.3, sky=None):
     for im in bpy.data.images:
         if im.filepath.endswith('.exr'): im.filepath = small_sky(bpy.path.abspath(im.filepath)); im.reload()
     if sky: bpy.data.images.load(small_sky(os.path.abspath(sky))).use_fake_user = True
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles                 # so F12 renders as render.py does
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 3840, 2160, 100
+    cy.samples, cy.use_adaptive_sampling, cy.use_denoising, cy.denoising_input_passes = 24, False, True, 'RGB_ALBEDO_NORMAL'
+    cy.max_bounces, cy.transparent_max_bounces, cy.sample_clamp_indirect = 8, 24, 8
+    cy.caustics_reflective = cy.caustics_refractive = False
     bpy.data.orphans_purge(do_recursive=True); bpy.ops.file.pack_all(); out = os.path.abspath(out)
     try:
         import zstandard as z                                   # Blender's own format, with a longer memory than Blender uses
