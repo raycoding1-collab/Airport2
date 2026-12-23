@@ -6,7 +6,7 @@ Usage: python finish.py luts WORKDIR             (once)
 import json, math, os, sys
 import numpy as np
 from numba import njit, prange
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')]
 
 N, LO, HI = 80, -13.0, 8.0                                        # table size and range in stops
@@ -43,11 +43,25 @@ def tone(x, lut, gain, vig, grain, seed):
     return out
 
 
+def smaller(x, k): h, w = x.shape[:2]; return x[:h // k * k, :w // k * k].reshape(h // k, k, w // k, k, -1).mean((1, 3))
+
+
+@njit(parallel=True, cache=True)
+def larger(g, h, w):
+    H, W, C = g.shape; out = np.empty((h, w, C), np.float32)
+    for j in prange(h):
+        y = min(max((j + .5) * H / h - .5, 0.), H - 1.001); a = int(y); y -= a
+        for i in range(w):
+            x = min(max((i + .5) * W / w - .5, 0.), W - 1.001); b = int(x); x -= b
+            for c in range(C): out[j, i, c] = (g[a, b, c] * (1 - x) + g[a, b + 1, c] * x) * (1 - y) + (g[a + 1, b, c] * (1 - x) + g[a + 1, b + 1, c] * x) * y
+    return out
+
+
 def bloom(x):
-    h, w = x.shape[:2]; k = max(1, w // 960)
-    s = np.clip(x[:h // k * k, :w // k * k].reshape(h // k, k, w // k, k, 3).mean((1, 3)) - 2.2, 0, 25)
-    g = sum(gaussian_filter(s, (r, r, 0)) * a for r, a in ((2.5, .5), (9, .3), (32, .2)))
-    return zoom(g, (h / g.shape[0], w / g.shape[1], 1), order=1)[:h, :w]
+    """Glow round the lamps. Radii are shares of the width, so tests look like the real thing."""
+    h, w = x.shape[:2]; k = max(1, w // 1280); s = np.clip(smaller(x, k) - 2.2, 0, 25).astype(np.float32); u = s.shape[1] / 1280; t = smaller(s, 4)
+    g = gaussian_filter(s, (2.5 * u, 2.5 * u, 0), truncate=3) * .5 + larger((gaussian_filter(t, (9 * u / 4, 9 * u / 4, 0)) * .3 + gaussian_filter(t, (8 * u, 8 * u, 0)) * .2).astype(np.float32), *s.shape[:2])
+    return larger(g.astype(np.float32), h, w)
 
 
 def blue(x, wb=(.86, .97, 1.17), sat=1.3):

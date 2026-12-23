@@ -202,5 +202,5 @@ def make(work, shot, out, scale, a, b, tag='', still=None):
 
 if __name__ == '__main__':
     mode, work, name = sys.argv[1:4]; shot = shots.BY[name]; shot = dict(shot, every=shot['every'] * int(os.environ.get('SPARSE', 1))); rest = sys.argv[4:]; out = rest.pop(0) if mode == 'make' else None
-    scale = float(rest[0]) if rest else 1.; a, b = (int(rest[1]), int(rest[2])) if len(rest) > 2 else (0, shots.frames(shot))
+    scale = float(rest[0]) if rest else shot.get('scale', 1.); a, b = (int(rest[1]), int(rest[2])) if len(rest) > 2 else (0, shots.frames(shot))
     queue(work, shot, scale, a, b) if mode == 'jobs' else make(work, shot, out, scale, a, b)
