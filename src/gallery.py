@@ -1,8 +1,8 @@
-"""Copy finished renders into the browser page and list them there.
+"""Copy finished renders into the browser page and list them there, and store the model as text so any host serves it.
 
 Usage: python gallery.py RENDER_DIR SITE_DIR
 """
-import os, re, sys
+import base64, json, os, re, sys
 from PIL import Image
 
 src, site = sys.argv[1:3]; os.makedirs(os.path.join(site, 'img'), exist_ok=True); ready = []
@@ -15,3 +15,7 @@ for name in ('edge', 'sunward', 'hall', 'gates', 'canyon', 'halo', 'dusk', 'ring
     im.resize((1600, 900), Image.LANCZOS).save(big.replace('-4k', '-1600'), quality=86)
 f = os.path.join(site, 'index.html'); s = open(f).read()
 open(f, 'w').write(re.sub(r'data-ready="[^"]*"', f'data-ready="{" ".join(ready)}"', s)); print(len(ready), 'images:', *ready)
+raw = os.path.join(site, 'scene.bin')
+if os.path.exists(raw):
+    open(os.path.join(site, 'model.json'), 'w').write('"' + base64.b64encode(open(raw, 'rb').read()).decode() + '"')
+    j = os.path.join(site, 'scene.json'); d = json.load(open(j)); d.update(file='model.json', packed=os.path.getsize(os.path.join(site, 'model.json'))); json.dump(d, open(j, 'w'), separators=(',', ':'))

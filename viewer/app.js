@@ -185,9 +185,16 @@ if (renderer) {
     const r = await fetch(info.file || 'scene.bin'); if (!r.ok) throw Error('model ' + r.status);
     const parts = [], rd = r.body.getReader(); let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(Math.min(98, got / info.packed * 98)); }
-    let blob = new Blob(parts); const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    let blob = new Blob(parts); if (info.file) blob = new Blob([unpack(new Uint8Array(await blob.arrayBuffer()))]);
+    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
     const buf = head[0] === 31 && head[1] === 139 ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : await blob.arrayBuffer();
     build(info, buf, leaf, folk); progress(100); document.getElementById('stage').classList.add('ready');
+  }
+  function unpack(t) {                                                // base64 inside a JSON string, to bytes
+    const n = t.length - 2, key = new Uint8Array(128), out = new Uint8Array(n / 4 * 3 - (t[n] === 61) - (t[n - 1] === 61));
+    [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].forEach((c, i) => { key[c.charCodeAt(0)] = i; });
+    for (let i = 1, o = 0; i <= n; i += 4) { const v = key[t[i]] << 18 | key[t[i + 1]] << 12 | key[t[i + 2]] << 6 | key[t[i + 3]]; out[o++] = v >> 16; out[o++] = v >> 8; out[o++] = v; }
+    return out;
   }
   const models = {}, planes = [];
   function build(info, buf, leaf, folk) {

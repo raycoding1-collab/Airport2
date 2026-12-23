@@ -31,8 +31,8 @@ python src/web_export.py "$PWD/site" "$PWD/work" "$PWD/work/sky.exr" "$PWD/work/
 python src/tree_sprites.py trees.png && python src/people_sprites.py people.png
 ```
 
-Save the two sprite sheets as `site/trees.webp` and `site/people.webp`, copy `viewer/*` into `site/`,
-put the renders in `site/img/` as `NAME-1600.jpg` and `NAME-4k.jpg`, and serve `site/` with any web server.
+Save the two sprite sheets as `site/trees.webp` and `site/people.webp`, copy `viewer/*` into `site/`, run
+`python src/gallery.py work/out site` to add the renders, and serve `site/` with any web server.
 
 ## Files
 
