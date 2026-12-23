@@ -112,7 +112,8 @@ def build():
     for k in range(ARMS):
         r = np.linspace(R_HUB - 20, R_TIP + 46, 240)            # beyond the roof the deck runs on to a point against the apron
         h = arm_half(r)
-        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 2.2 - 10.9 * smooth(R_TIP - 6, R_TIP + 46, r), k), DECK + .3, -9))
+        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 2.2 - 10.9 * smooth(R_TIP - 6, R_TIP + 46, r), k),
+                           DECK + .28 + .02 * smooth(R_HUB + 25, R_HUB + 45, r), -9))   # just under the hall floor where they overlap
         ra = np.linspace(R_HUB + 45, R_TAXI0 + 8, 160)          # apron on the trailing side
         ha = arm_half(ra)
         reach = 128 * smooth(R_HUB + 20, R_HUB + 130, ra)
