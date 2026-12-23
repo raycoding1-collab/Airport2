@@ -58,6 +58,28 @@ def dam_wall():
     return v.reshape(-1, 3), np.stack([i[:, :-1], j[:, :-1], j[:, 1:], i[:, 1:]], -1).reshape(-1, 4)
 
 
+def surrounds(n=48):
+    """A carved stone ring lining each arch, from its sill over the crown and down again."""
+    bay = 2 * math.pi * R_OUT / BAYS; half, rise = .33 * bay, 8.0; spring = CREST - 5 - rise; sill = LAKE_Z + 5.4
+    t = np.linspace(0, math.pi, n); x = np.r_[half, half * np.cos(t), -half]; z = np.r_[sill, spring + rise * np.sin(t), sill]
+    g = np.stack([np.gradient(x), np.gradient(z)], -1); g[0], g[-1] = (0, 1), (0, -1); g /= np.linalg.norm(g, axis=1, keepdims=True); nx, nz = g[:, 1], -g[:, 0]
+    down = np.clip((CREST - z) / (CREST - FOOT), 0, 1); d = 3 + 20 * down ** 1.7; parts = []
+    for b in range(BAYS):
+        rows = [polar((b + .5 + (x + e * nx) / bay) / BAYS * 2 * math.pi, R_OUT + d + o, z + e * nz) for e, o in ((-1.5, -12.6), (-1.5, .5), (-1.1, .9), (.5, .9), (.5, .55), (1.45, .55), (1.45, -.6))]
+        i = np.arange(len(rows) * len(x)).reshape(len(rows), len(x)); parts.append((np.concatenate(rows), np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)))
+    v = np.concatenate([p for p, _ in parts]); m = len(parts[0][0]); return v, np.concatenate([f + k * m for k, (_, f) in enumerate(parts)])
+
+
+def arch_lights(n=30):
+    """A strip of lamps under the curve of each arch, set back out of sight."""
+    bay = 2 * math.pi * R_OUT / BAYS; half, rise = .33 * bay - 1.75, 8.0 - 1.75; spring = CREST - 13; t = np.linspace(.30, math.pi - .30, n)
+    x, z = half * np.cos(t), spring + rise * np.sin(t); d = 3 + 20 * np.clip((CREST - z) / (CREST - FOOT), 0, 1) ** 1.7; parts = []
+    for b in range(BAYS):
+        a = (b + .5 + x / bay) / BAYS * 2 * math.pi; p, q = polar(a, R_OUT + d - 4.6, z), polar(a, R_OUT + d - 3.9, z); i = np.arange(n - 1)
+        parts.append((np.concatenate([p, q]), np.stack([i, i + 1, i + 1 + n, i + n], -1)))
+    return np.concatenate([p for p, _ in parts]), np.concatenate([f + k * 2 * n for k, (_, f) in enumerate(parts)])
+
+
 def falls(nu=56, nz=60, sheets=2):
     """Each fall leaves the chute, arcs clear of the wall and frays as it drops."""
     parts, uvs, foam, fuv, rng = [], [], [], [], np.random.default_rng(22)
@@ -146,7 +168,8 @@ def build():
     add_mesh('Dam', *dam_wall(), concrete, False)
     ang = np.linspace(0, 2 * math.pi, 1441); c = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)
     d = float(face(np.array([.0]), np.array([CREST - 14]))[0])
-    add_mesh('Arcade lights', *merge([ribbon(c(R_OUT + d + 1), c(R_OUT + d + 1.8), CREST - 6.2)]), warm, False)
+    add_mesh('Arch surrounds', *surrounds(), principled('Arch stone', (.47, .44, .38), .75)[0], False)
+    add_mesh('Arcade lights', *arch_lights(), warm, False)
     add_mesh('Crest rim', *merge([ribbon(c(R_OUT - .8), c(R_OUT + 3.4), CREST + 1.1, CREST - 1.4)]), pale, False)
     f, uv, foam, fuv = falls()
     add_mesh('Dam falls', *f, falling_water('Dam water', .32, .035, .40), True, uv)

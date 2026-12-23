@@ -18,7 +18,7 @@ def main():
     if dusk:                                                    # sun down: only sky and the building's own light
         bpy.data.objects['Sun'].hide_render = True
         glow = bpy.data.materials['Arcade light'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
-        glow.default_value *= 14
+        glow.default_value *= 6
         next(n for n in s.world.node_tree.nodes if n.type == 'TEX_ENVIRONMENT').image = bpy.data.images.load(os.path.abspath(sys.argv[6]))
     cy.seed = int(os.environ.get('SEED', 0)); cy.samples = spp; cy.use_adaptive_sampling = spp > 40; cy.adaptive_threshold = .015
     cy.use_denoising = True; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
