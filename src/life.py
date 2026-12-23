@@ -189,7 +189,8 @@ def arm_falls(nr=110, nt=40):
 def markings():
     red, white, yellow, carts, cabs, dark = [], [], [], [], [], []
     g = np.random.default_rng(96)
-    for kind, edge, spot, d, half in stands():
+    for kind, _, _, spot, d in stands():
+        half = 18.5 if kind else 29.0
         s = np.array([-d[1], d[0]]); w = 32 if kind else 31
         at = lambda x, y: spot + d * x + s * y
         ring = [at(*q) for q in ((half + 5, -7), (half + 5, 7), (2, w), (-half - 4, w), (-half - 4, -w), (2, -w), (half + 5, -7))]

@@ -142,10 +142,11 @@ import aircraft
 placed = []
 aircraft.put = lambda mesh, xyz, heading, roll=0., pitch=0.: placed.append([mesh.name, *[round(float(q), 3) for q in (*xyz, heading, roll, pitch)]])
 objs = {}
+BRIDGE = {'Jet bridges': (.62, .62, .60), 'Bridge glass': (.10, .15, .15), 'Bridge collars': (.03, .03, .032)}
 real = aircraft.add_mesh
 def keepmesh(name, v, f, mat, *a, **k):
-    if name == 'Jet bridges':
-        put(name, 'solid', (v, f), (.62, .62, .60)); return None
+    if name in BRIDGE:
+        put(name, 'solid', (v, f), BRIDGE[name]); return None
     return real(name, v, f, mat, *a, **k)
 aircraft.add_mesh = keepmesh
 b, j = aircraft.blended_wing, aircraft.airliner
@@ -153,7 +154,7 @@ def grab(fn):
     def go():
         me, ob = fn(); m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = .10; dg = bpy.context.evaluated_depsgraph_get(); e = ob.evaluated_get(dg).to_mesh()
         e.calc_loop_triangles(); V = np.array([p.co for p in e.vertices]); F = np.array([t.vertices for t in e.loop_triangles]); M = np.array([t.material_index for t in e.loop_triangles])
-        cs = np.array([(.86, .87, .88), (.015, .015, .017), (.5, .51, .53), (.010, .20, .17), (.012, .018, .025)])
+        cs = np.array([(.86, .87, .88), (.015, .015, .017), (.5, .51, .53), (.010, .20, .17), (.012, .018, .025), (.33, .35, .38)])
         fv = V[F].reshape(-1, 3); put('model ' + me.name, 'gloss', (fv, np.arange(len(fv)).reshape(-1, 3)), np.repeat(cs[M], 3, 0), sun=1); return me, ob
     return go
 aircraft.blended_wing, aircraft.airliner = grab(b), grab(j)

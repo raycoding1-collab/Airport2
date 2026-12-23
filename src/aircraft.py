@@ -6,7 +6,7 @@ Models point along +X, wheels at z = 0. Traffic runs anticlockwise, the way the 
 import os, sys, math, time
 import numpy as np
 from scipy.interpolate import PchipInterpolator as Pchip
-from landform import add_mesh, principled, ring_profile, R_RING, W_RING, RING_Z, BANK_MAX, exit_curve
+from landform import add_mesh, arch_glass, principled, ring_profile, R_RING, W_RING, RING_Z, BANK_MAX, exit_curve
 from airside import merge, place, arm_half, R_TAXI0, R_TAXI1
 from terminal import ARMS, R_HUB
 from hall import tubes
@@ -59,14 +59,14 @@ def wheels(spots, rad=.62, wide=.42):
     return merge(out)
 
 
-def assemble(name, white, dark, metal, accent, glass, length):
+def assemble(name, white, dark, metal, accent, glass, length, grey=()):
     """Join parts, turn the nose to +X, and keep the materials separate."""
     import bpy
-    parts = [(p, i) for i, group in enumerate((white, dark, metal, accent, glass)) for p in group]
+    parts = [(p, i) for i, group in enumerate((white, dark, metal, accent, glass, grey)) for p in group]
     v, f = merge([p for p, _ in parts]); v = v * [-1, -1, 1] + [length / 2, 0, 0]
     names = (('Hull white', (.86, .87, .88), .22, dict(Coat_Weight=1.0)), ('Tyre and duct', (.015, .015, .017), .6, {}),
              ('Bare metal', (.62, .63, .65), .25, dict(Metallic=1.0)), ('Livery jade', (.010, .20, .17), .22, dict(Coat_Weight=1.0)),
-             ('Cabin glass', (.012, .018, .025), .05, {}))
+             ('Cabin glass', (.012, .018, .025), .05, {}), ('Wing grey', (.33, .35, .38), .35, dict(Coat_Weight=.5)))
     mats = [bpy.data.materials.get(n) or principled(n, c, r, **k)[0] for n, c, r, k in names]
     ob = add_mesh(name, v, f, mats[0])
     for m in mats[1:]:
@@ -112,14 +112,20 @@ def airliner():
         for s in (-1, 1):
             rr = float(np.interp(wx, x, r)) + .012; zz = float(np.interp(wx, x, zc)); b = np.radians([7, 13.5])
             pane.append((np.array([(wx + o, s * rr * math.cos(t), zz + rr * math.sin(t)) for o, t in ((-.17, b[0]), (.17, b[0]), (.17, b[1]), (-.17, b[1]))]), np.array([(0, 1, 2, 3)])))
+    for dx, wide in ((6.6, .92), (43.2, .80)):                  # front and rear doors, drawn as fine outlines
+        rr, zz = float(np.interp(dx, x, r)) + .012, float(np.interp(dx, x, zc)); a0, a1, w = -.32, .46, .035
+        for s in (-1, 1):
+            for o0, o1, b0, b1 in ((-wide / 2, wide / 2, a0, a0 + .016), (-wide / 2, wide / 2, a1 - .016, a1), (-wide / 2, -wide / 2 + w, a0, a1), (wide / 2 - w, wide / 2, a0, a1)):
+                b = np.linspace(b0, b1, 8); m = len(b); q = np.arange(m - 1)
+                pane.append((np.array([(dx + o, s * rr * math.cos(t), zz + rr * math.sin(t)) for o in (o0, o1) for t in b]), np.stack([q, q + 1, q + 1 + m, q + m], -1)))
     wing = lifting([(1.5, 20, 9.6, .13, z0 - 1.5), (8, 24.4, 6.4, .115, z0 - 1.0), (18, 30.6, 3.9, .10, z0 - .1), (27, 36.4, 2.0, .09, z0 + 1.1), (28.4, 38.0, 1.1, .08, z0 + 2.6)], 70, 48)
     stab = lifting([(.4, 50, 5.2, .10, z0 + 1.6), (9.5, 55.6, 2.2, .09, z0 + 2.2)], 24, 40)
     fin = lifting([(0, 45, 9, .10, 0), (9.6, 53.6, 3.4, .09, 0)], 24, 40)[0]
     fin = (fin[0][:, [0, 2, 1]] + [0, 0, z0 + 2.2], fin[1])
     pods = [engine((21.4, s * 9.2, z0 - 2.0), 5.0, 1.5) for s in (-1, 1)]
     gear = wheels([(5.5, 0, z0 - 1.6), (28, -3.6, z0 - 1.2), (28, 3.6, z0 - 1.2), (29.6, -3.6, z0 - 1.2), (29.6, 3.6, z0 - 1.2)])
-    return assemble('Airliner', [(v, f[k == 0]), wing[0], wing[1], stab[0], stab[1]], [gear] + [p[1] for p in pods],
-                    [p[0] for p in pods], [(v, f[k == 3]), fin], [(v, f[k == 4])] + pane, 58)
+    return assemble('Airliner', [(v, f[k == 0])], [gear] + [p[1] for p in pods],
+                    [p[0] for p in pods], [(v, f[k == 3]), fin], [(v, f[k == 4])] + pane, 58, [wing[0], wing[1], stab[0], stab[1]])
 
 
 def put(mesh, xyz, heading, roll=0.0, pitch=0.0):
@@ -131,7 +137,7 @@ def put(mesh, xyz, heading, roll=0.0, pitch=0.0):
 
 
 def stands():
-    """Every occupied stand: aircraft type, building edge, position, heading and half length."""
+    """Every occupied stand: aircraft type, arm, radius, position and heading."""
     rng = np.random.default_rng(4); out = []
     for k in range(ARMS):
         for i, r in enumerate(np.arange(372, 640, 66.)):
@@ -143,8 +149,66 @@ def stands():
             face, ahead = face / np.linalg.norm(face), ahead / np.linalg.norm(ahead)
             d = face * .87 + ahead * .50; d /= np.linalg.norm(d)  # nosed in at an angle, so it can roll out forwards
             kind = bool((i + k) % 3)
-            out.append((kind, edge, spot, d, 18.5 if kind else 29.0))
+            out.append((kind, k, r, spot, d))
     return out
+
+
+DOORS = {True: ((14.9, 4.8), (.61, .79), 3.95), False: ((22.4, 2.72), (0., 1.), 3.75)}   # left front door: place, way out, floor height
+
+
+def docking(kind, k, r, spot, d):
+    """Where a bridge starts at the glass and where its cab stands, on the aircraft's left side."""
+    side = np.array([-d[1], d[0]]); (x, y), (nx, ny), floor = DOORS[kind]
+    door, out = spot + x * d + y * side, nx * d + ny * side; cab = door + out * 2.6
+    q = np.linspace(max(r - 40, R_HUB), r + 40, 161); h = arm_half(q); root = place(q, -(h - 9) - 3.4, k)
+    gap = cab - root; far = np.linalg.norm(gap, axis=1); turn = -(gap @ out) / far        # 1 when the tunnel meets the cab square on
+    j = int(np.argmin(far + 26 * (1 - turn))); wall = place(q[j:j + 1], -(h[j:j + 1] - 9) + .1, k)[0]
+    return wall, root[j], cab, door, out, floor
+
+
+def boarding_bridge(wall, root, cab, door, out, floor, gate=6.1):
+    """A round tower at the building, two glazed tunnels that slide into each other, and a cab with a soft collar."""
+    white, glass, dark = [], [], []
+
+    def slab(p, q, half, z0, z1, to, shift=0.0):                 # box along p-q, heights measured from a sloping floor
+        g = (q - p)[:2] / np.linalg.norm((q - p)[:2]); m = np.array([-g[1], g[0]])
+        v = np.array([(*(e[:2] + m * (shift + s * half)), e[2] + z) for e in (p, q) for s, z in ((-1, z0), (1, z0), (1, z1), (-1, z1))])
+        to.append((v, np.array([(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])))
+
+    def room(p, q, half, high, pitch=2.2):                       # floor, roof, glass sides and slim posts
+        slab(p, q, half, -.35, 0, white); slab(p, q, half + .12, high, high + .28, white)
+        n = max(1, round(np.linalg.norm(q - p) / pitch))
+        for s in (-1, 1):
+            slab(p, q, .02, .75, high, glass, s * (half - .06)); slab(p, q, .05, 0, .75, white, s * (half - .06))
+            for i in range(n + 1):
+                a = p + (q - p) * i / n; b = a + (q - p) / np.linalg.norm(q - p) * .09; slab(a, b, .06, .7, high, white, s * (half - .05))
+
+    a, b = np.r_[root, gate], np.r_[cab, floor + .05]; L = np.linalg.norm(b - a); u = (b - a) / L
+    room(a + u * 2.0, a + u * L * .58, 1.75, 2.95); room(a + u * L * .50, b - u * 1.5, 1.45, 2.55)
+    for z0, z1, r0, to in ((0, gate - .4, .85, white), (gate - .4, gate + .7, 2.7, white), (gate + .7, gate + 2.9, 2.6, glass), (gate + 2.9, gate + 3.35, 2.85, white)):
+        v, f = revolve([z0, z0, z1, z1], [.01, r0, r0, .01], n=36); to.append((v[:, [1, 2, 0]] + [*root, 0], f))
+    for i in range(12):
+        t = i / 12 * 2 * math.pi; p = root + 2.62 * np.array([math.cos(t), math.sin(t)]); white.append(tubes(np.array([[*p, gate + .6]]), np.array([[*p, gate + 3]]), .07, 6))
+    room(np.r_[wall, gate], np.r_[root + (wall - root) / np.linalg.norm(wall - root) * 2.2, gate], 1.75, 2.95)
+    o = np.r_[out, 0]; room(b - o * 1.6, b + o * 1.7, 1.75, 2.75, 1.6)
+    slab(np.r_[door - out * .55, b[2]], np.r_[door + out * 1.05, b[2]], 1.35, -.1, 2.55, dark)      # the collar that closes onto the hull
+    c = a + u * L * .80; m = np.array([-u[1], u[0]]) / np.linalg.norm(u[:2])                          # driven wheels carry the outer end
+    for s in (-1, 1):
+        p = c[:2] + m * s * 2.3; white.append(tubes(np.array([[*p, .7]]), np.array([[*p, c[2] + .2]]), .20, 10))
+        for w in (-.38, .38):
+            v, f = revolve([-.17, -.17, .17, .17], [.02, .6, .6, .02], n=20); g = u[:2] / np.linalg.norm(u[:2])
+            dark.append((np.c_[(c[:2] + m * (s * 2.3 + w))[None] + v[:, :1] * m + v[:, 1:2] * g, v[:, 2] + .6], f))
+    slab(np.r_[c[:2] - u[:2] * .2, c[2]], np.r_[c[:2] + u[:2] * .2, c[2]], 2.5, -.75, -.4, white)
+    return white, glass, dark
+
+
+def add_bridges():
+    parts = ([], [], [])
+    for kind, k, r, spot, d in stands():
+        for to, new in zip(parts, boarding_bridge(*docking(kind, k, r, spot, d))): to.extend(new)
+    add_mesh('Jet bridges', *merge(parts[0]), principled('Bridge', (.72, .72, .70), .4)[0], False)
+    add_mesh('Bridge glass', *merge(parts[1]), arch_glass('Bridge glazing', (.80, .90, .88)), False)
+    add_mesh('Bridge collars', *merge(parts[2]), principled('Collar', (.03, .03, .032), .8)[0], False)
 
 
 def build():
@@ -152,13 +216,10 @@ def build():
     (bwb, o1), (jet, o2) = blended_wing(), airliner()
     for o in (o1, o2):
         bpy.data.objects.remove(o)
-    bridges, count = [], 0
-    for kind, edge, spot, d, half in stands():
-            put(bwb if kind else jet, (*spot, .02), math.atan2(d[1], d[0])); count += 1
-            nose = spot + d / np.linalg.norm(d) * (half - 9) + np.array([-d[1], d[0]]) * 3.0
-            a, b = np.r_[edge, 6.6], np.r_[nose, 5.2]
-            bridges.append((a, b, 1.7)); bridges.append((a * .35 + b * .65 - [0, 0, 1], (a * .35 + b * .65) * [1, 1, 0], .5))
-    add_mesh('Jet bridges', *merge([tubes(np.array([a]), np.array([b]), w, 12) for a, b, w in bridges]), principled('Bridge', (.70, .70, .68), .35, Metallic=.3)[0])
+    count = 0
+    for kind, _, _, spot, d in stands():
+        put(bwb if kind else jet, (*spot, .02), math.atan2(d[1], d[0])); count += 1
+    add_bridges()
     for deg, kind in ((20, bwb), (96, jet), (171, bwb), (262, bwb)):    # taxi ring
         a = math.radians(deg); rt = (R_TAXI0 + R_TAXI1) / 2
         put(kind, (rt * math.cos(a), rt * math.sin(a), .55), a + math.pi / 2); count += 1
