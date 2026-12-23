@@ -13,6 +13,8 @@ for name in ('edge', 'sunward', 'hall', 'gates', 'canyon', 'halo', 'dusk', 'ring
     if os.path.exists(big) and os.path.getmtime(big) > os.path.getmtime(p): continue
     im = Image.open(p).convert('RGB'); im.save(big, quality=90, subsampling=0)
     im.resize((1600, 900), Image.LANCZOS).save(big.replace('-4k', '-1600'), quality=86)
+if 'edge' in ready:                                             # preview card, 1200 x 630
+    Image.open(os.path.join(site, 'img', 'edge-4k.jpg')).resize((1200, 675), Image.LANCZOS).crop((0, 22, 1200, 652)).save(os.path.join(site, 'thumb.jpg'), quality=88)
 f = os.path.join(site, 'index.html'); s = open(f).read()
 open(f, 'w').write(re.sub(r'data-ready="[^"]*"', f'data-ready="{" ".join(ready)}"', s)); print(len(ready), 'images:', *ready)
 raw = os.path.join(site, 'scene.bin')
