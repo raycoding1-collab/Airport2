@@ -50,7 +50,7 @@ Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/report
 - [x] 3. Terminal: `src/terminal.py`, `src/airside.py`. Works. To refine: eave edges, more pearl-to-solar contrast
 - [ ] 4. Water: central fall done in `src/hall.py`. Still to do: canyon falls from the arm eaves, mist at the pool and over the lake
 - [ ] 5. Nature: `src/nature.py` forest and terrace trees done. Still to do: greener cliffs, shrubs and trailing plants on terrace walls, ground cover, valley mist
-- [ ] 6. Life: blended-wing and conventional aircraft, jet bridges, people, vehicles
+- [ ] 6. Life: `src/aircraft.py` has both aircraft, jet bridges and traffic. Still to do: people, service vehicles, stand markings
 - [ ] 7. Low-resolution camera and lighting tests, then refine
 - [ ] 8. Final 4K stills: aerial hero, vortex hall, water canyon, gates, ring landing, dusk
 - [ ] 9. Export .blend and GLB, build the interactive viewer, publish privately
@@ -65,7 +65,8 @@ Run in order, each reading the previous file (whole chain about 15 s):
     python src/airside.py a1.blend a2.blend
     python src/nature.py a2.blend a3.blend 0.5      # last value is forest density; use 1.0 for finals
     python src/hall.py a3.blend a4.blend
-    python src/preview.py a4.blend view.png hero|ring|plan|roof|hall 720 14
+    python src/aircraft.py a4.blend a5.blend
+    python src/preview.py a5.blend view.png hero|ring|plan|roof|hall|gates 720 14
 
 - Terminal roof method: one height field, a smooth union of the hub and six spiral arms, so
   there are no seams. Scales and roof beams share the same golden-angle points.
