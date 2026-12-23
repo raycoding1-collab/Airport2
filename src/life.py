@@ -146,15 +146,15 @@ def lanterns(count=760):
     return (v, f), merge(up)
 
 
-def arm_falls():
+def arm_falls(nr=110, nt=40):
     """Rainwater leaving the roof on the lake side of each arm."""
     parts, uvs = [], []
     for k in range(ARMS):
         for r0, r1 in ((300, 338), (372, 440), (478, 520)):
-            r, t = np.meshgrid(np.linspace(r0, r1, 110), np.linspace(0, 1, 40), indexing='ij')
+            r, t = np.meshgrid(np.linspace(r0, r1, nr), np.linspace(0, 1, nt), indexing='ij')
             h = arm_half(r[:, 0]); fray = fbm(r * 6 + k * 200, t * 40 + 100, 8.0, 4, 95) - .5
             d = h[:, None] + .3 + 5.0 * t ** .55 + fray * 1.6 * t
-            p = np.stack([place(r[:, c], d[:, c], k) for c in range(40)], 1)
+            p = np.stack([place(r[:, c], d[:, c], k) for c in range(nt)], 1)
             e = place(r[:, 0], h - .4, k); top = roof(e[:, 0], e[:, 1])[0]
             z = top[:, None] + (LAKE_Z - top[:, None]) * t ** 1.5
             i = np.arange(r.size).reshape(r.shape)

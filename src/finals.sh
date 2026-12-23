@@ -16,5 +16,6 @@ one hall     144 1.45 .8 "Medium High Contrast"
 one halo      64 0    .8 "High Contrast"
 one dusk      72 1.7  .5 "Medium High Contrast" dusk
 one ring      56 0    .8 "High Contrast"
+one night     72 1.9  .5 "Medium High Contrast" dusk
 one concourse 144 1.6 .8 "Medium High Contrast"
 echo "finals: all views done"

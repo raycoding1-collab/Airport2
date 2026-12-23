@@ -58,13 +58,12 @@ def dam_wall():
     return v.reshape(-1, 3), np.stack([i[:, :-1], j[:, :-1], j[:, 1:], i[:, 1:]], -1).reshape(-1, 4)
 
 
-def falls():
+def falls(nu=56, nz=60, sheets=2):
     """Each fall leaves the chute, arcs clear of the wall and frays as it drops."""
     parts, uvs, foam, fuv, rng = [], [], [], [], np.random.default_rng(22)
-    nu, nz = 56, 60
     for b in spill_bays():
         w = rng.uniform(.17, .29)
-        for sheet in range(2):
+        for sheet in range(sheets):
             t = np.linspace(0, 1, nz)[None]
             u = np.linspace(-1, 1, nu)[:, None] * w * (1 + .16 * t)
             z = LAKE_Z + 1.2 + (LOW_Z - LAKE_Z - 1.2) * t ** 1.25

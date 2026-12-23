@@ -29,9 +29,9 @@ def lathe(prof, n=360):
     return v, np.stack([i[:-1], i[1:], j[1:], j[:-1]], -1).reshape(-1, 4)
 
 
-def veil():
-    parts, uvs, na, nt = [], [], 720, 130
-    for s in range(2):
+def veil(na=720, nt=130, sheets=2):
+    parts, uvs = [], []
+    for s in range(sheets):
         a, t = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(0, 1, nt), indexing='ij')
         v = line(a, t, TWIST); v[..., :2] *= (1 - .012 * s)
         i = np.arange(v.shape[0] * nt).reshape(-1, nt)
@@ -66,9 +66,8 @@ def masts():
     return tubes(np.concatenate(p), np.concatenate(q), np.concatenate(r), 12)
 
 
-def funnel_film():
+def funnel_film(na=540, nr=60):
     """Water sheeting down the glass funnel from the veil to the oculus."""
-    na, nr = 540, 60
     a, r = np.meshgrid(np.linspace(0, 2 * math.pi, na + 1), np.linspace(R_BASE + 2, R_EYE + .3, nr), indexing='ij')
     b = a + 1.1 * (1 - r / R_BASE)
     z = roof(r * np.cos(b), r * np.sin(b))[0] + .8

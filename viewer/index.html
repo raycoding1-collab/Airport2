@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Cloudwater airport</title>
+<meta name="claude:search" content="An interactive 3D model of Cloudwater, an imagined airport on a circular dam above a misty gorge, with a ring runway, a hanging ring that drops a veil of water, and a forest hall. Visitors fly around it, switch between morning and dusk, open the dam's waterfalls, and browse 4K renders. Architectural concept, 3D explorer, project website.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&family=Noto+Serif+SC:wght@900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","controls":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js"}}</script>
+</head><body>
+<main>
+<section id="stage" aria-label="3D model">
+  <img id="poster" src="img/edge-1600.jpg" alt="Cloudwater from the air: a round plateau ringed by a runway, waterfalls down its sides, mountains behind">
+  <canvas id="view" tabindex="0" aria-label="Drag to look around, scroll or pinch to zoom"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <header><h1>Cloudwater <span lang="zh">云水</span></h1><p>An airport on a circular dam, where planes, water and people all turn the same way.</p></header>
+  <div id="load" role="status"><i></i><span>Loading the model</span></div>
+  <div id="panel">
+    <nav id="places" class="scroll" aria-label="Viewpoints"></nav>
+    <div id="tools">
+      <button id="tour" aria-pressed="false">Take the tour</button>
+      <button id="falls" aria-pressed="true">Dam falls on</button>
+      <button id="names" aria-pressed="false">Show names</button>
+      <label for="hour">Morning<input id="hour" type="range" min="0" max="1" step="0.01" value="0">Dusk</label>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="gallery"><h2>Ten views in 4K</h2>
+  <p class="lead">Path-traced from the same model. Select one to see it full size.</p>
+  <div id="shots"></div></section>
+
+<section class="band deep" id="how"><h2>One machine, three loops</h2>
+  <div class="loops">
+    <article><h3>Air</h3><p>The runway is a banked ring 3 km across. A plane can touch down at whichever point faces the wind, roll out along a curve and never cross another runway. Stands sit at an angle on the trailing side of each arm, so aircraft leave forwards, without a tug pushing them back.</p>
+      <p class="src">Follows the EU-funded <a href="https://cordis.europa.eu/project/id/308292/reporting">Endless Runway study</a>, which also found that high wind limits a ring to two opposite landing points and that building one costs 10 to 70% more.</p></article>
+    <article><h3>Water</h3><p>The lake is the upper half of a battery. Spare power pumps river water up 84 m. When the grid needs it back, the water drops through turbines, and a share is let over the wall. When the falls run, the airport is supplying power.</p>
+      <p>The veil under the Halo has the shape of a cooling tower with no walls: water runs down straight, twisted cables, and rising air cools it on the way to the hall.</p></article>
+    <article><h3>People</h3><p>Trains arrive inside the dam and stop below the hall. Passengers rise beside the waterfall, pass between forest terraces, and take one of six curved arms to their gate.</p>
+      <p>The roof beams and the roof tiles share one golden-angle pattern, the spacing of seeds in a sunflower.</p></article>
+  </div></section>
+
+<section class="band" id="numbers"><h2>What the model measures</h2>
+  <div id="facts"></div>
+  <p class="src">Lengths, areas and counts are read from the 3D model. Storage assumes a 2 m change in lake level and 80% round-trip efficiency. This is a design concept: it has not been checked by aviation, dam or structural engineers.</p></section>
+</main>
+<footer class="band deep"><p>Cloudwater is an imagined place. Precedents studied: <a href="https://www.dezeen.com/2019/03/12/moshe-safdie-worlds-tallest-indoor-waterfall-changi-airport/">Jewel Changi</a>, <a href="https://www.arup.com/projects/beijing-daxing-international-airport/">Beijing Daxing</a>, <a href="https://www.dezeen.com/2026/02/10/mad-lishui-airport/">Lishui Airport</a>.</p></footer>
+<dialog id="big"><img alt=""><p></p><button id="shut" aria-label="Close">Close</button></dialog>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -73,11 +73,11 @@ def terraces():
     return merge(stone), merge(soil), merge(strip), np.concatenate(spots)
 
 
-def waterfall():
+def waterfall(na=900, nz=160, sheets=3):
     """Three nested sheets, narrowing as the water speeds up."""
     top = float(roof(np.array([R_EYE + 1.]), np.array([0.]))[0][0]) - .4
-    parts, uvs, na, nz = [], [], 900, 160
-    for s in range(3):
+    parts, uvs = [], []
+    for s in range(sheets):
         a, u = np.meshgrid(np.linspace(0, 2 * math.pi, na), np.linspace(0, 1, nz), indexing='ij')
         z = top + (POOL_Z - top) * u ** 1.15
         w = fbm(a * 60 + 50 * s + 100, z * .5 + 200, 4.0, 4, 60 + s) - .5

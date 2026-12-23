@@ -16,6 +16,7 @@ VIEWS = {   # location, target, lens
     'dusk': ((-760, -900, 300), (30, 60, 45), 27),          # blue hour over the terminal
     'ring': ((-1180, -1105, 47), (-560, -1405, 24), 24),    # runway with an arrival
     'halo': ((-265, -330, 262), (10, 20, 120), 24),         # level with the Halo deck
+    'night': ((2420, -980, 430), (0, 40, 10), 28),          # the first view again, lamps lit
     'foot': ((1720, -770, -40), (1480, -600, -70), 30),     # check: where the falls land
     'plan': ((0, -10, 5200), (0, 0, 0), 35),
 }
