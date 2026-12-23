@@ -3,7 +3,7 @@
 A 3D model of an imagined airport on a circular dam, made entirely by the scripts in `src/`.
 [DESIGN.md](DESIGN.md) explains the idea, the numbers and the sources.
 
-![Work in progress render](previews/plateau_wip.jpg)
+![The plateau at sunrise](renders/edge.jpg)
 
 ## Build it
 
