@@ -177,9 +177,9 @@ def arm_falls(nr=110, nt=40):
         for r0, r1 in ((300, 338), (372, 440), (478, 520)):
             r, t = np.meshgrid(np.linspace(r0, r1, nr), np.linspace(0, 1, nt), indexing='ij')
             h = arm_half(r[:, 0]); fray = fbm(r * 6 + k * 200, t * 40 + 100, 8.0, 4, 95) - .5
-            d = h[:, None] + .3 + 5.0 * t ** .55 + fray * 1.6 * t
+            d = h[:, None] + .05 + 3.0 * t ** .75 + fray * 1.6 * t                      # leaves at 1.5 m/s and curls over the lip
             p = np.stack([place(r[:, c], d[:, c], k) for c in range(nt)], 1)
-            e = place(r[:, 0], h - .4, k); top = roof(e[:, 0], e[:, 1])[0]
+            e = place(r[:, 0], h - .4, k); top = roof(e[:, 0], e[:, 1])[0] - .80
             z = top[:, None] + (LAKE_Z - top[:, None]) * t ** 1.5
             i = np.arange(r.size).reshape(r.shape)
             parts.append((np.concatenate([p, z[..., None]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)))
