@@ -204,6 +204,7 @@ def advance(pos, ids, t0, t1, shot, folk=None):
         w = fall(v, dt, k); q = p.copy(); q[:, 2] -= w - v
         if k == 1:
             r = np.hypot(p[:, 0], p[:, 1]); q[:, :2] *= ((r + reach(w) - reach(v)) / r)[:, None]
+        q[(w < 0) | (q[:, 2] < {1: LOW_Z, 2: -18., 3: LAKE_Z}[k])] = 1e9        # not yet over the lip, or already in the pool
         out[m] = q
     m = ids == 5
     if m.any():

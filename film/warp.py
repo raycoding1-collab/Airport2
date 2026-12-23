@@ -76,7 +76,7 @@ def catmull(t):
 
 
 @njit(parallel=True, cache=True)
-def fetch(rgb, land, near, far, scale, out, zout):
+def fetch(rgb, depth, land, near, far, scale, out, zout, sure):
     """Colour and depth for each new pixel. zout is 0 where the key saw nothing for that place."""
     H, W = near.shape; h, w = land.shape[:2]; tol = .02
     for y in prange(H):
@@ -100,7 +100,10 @@ def fetch(rgb, land, near, far, scale, out, zout):
                                 bd = e; b = n
             if b < 0 or bd > 1.6 * max(1., scale * scale):
                 zout[y, x] = 0; continue
-            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]
+            j, i = b // w, b % w; zout[y, x] = land[j, i, 2]; sure[y, x] = 1; lim = .97 * min(depth[j, i], 5e4)
+            for dy in range(-1, 2):                                 # background right beside a silhouette is tinted by what stood in front
+                for dx in range(-1, 2):
+                    if depth[min(max(j + dy, 0), h - 1), min(max(i + dx, 0), w - 1)] < lim: sure[y, x] = .03
             sx = i + (x + .5 - land[j, i, 0]) / scale; sy = j + (y + .5 - land[j, i, 1]) / scale
             fx, fy = int(math.floor(sx)), int(math.floor(sy)); wx[0], wx[1], wx[2], wx[3] = catmull(sx - fx); wy[0], wy[1], wy[2], wy[3] = catmull(sy - fy)
             for c in range(3):
@@ -121,7 +124,7 @@ def weights(p):
 
 
 @njit(parallel=True, cache=True)
-def blend(cols, zs, wt, inner, out, zout):
+def blend(cols, zs, sure, wt, inner, out, zout):
     """cols: keys x H x W x 3. inner marks the two keys either side of the new frame."""
     n, H, W = zs.shape
     for y in prange(H):
@@ -149,7 +152,7 @@ def blend(cols, zs, wt, inner, out, zout):
             for k in range(n):
                 q = zs[k, y, x]
                 if q <= 0 or q > z * 1.03: continue
-                g = wt[k] + 1e-6; t += g; zz += g * min(q, 1e8)
+                g = (wt[k] + 1e-6) * sure[k, y, x]; t += g; zz += g * min(q, 1e8)
                 for c in range(3):
                     v = cols[k, y, x, c]
                     if got and not inner[k]: v = min(max(v, lo[c]), hi[c])
@@ -180,19 +183,19 @@ def patch(rgb, z):
 
 
 class Warper:
-    def __init__(self, W, H, w, h):
-        self.size = W, H; self.scale = W / w
+    def __init__(self, W, H, w, h, scale=1.):
+        self.size = W, H; self.scale = scale                        # new pixels per key pixel
         self.land = np.empty((h, w, 3), np.float64); self.near = np.empty((H, W), np.int64); self.far = np.empty((H, W), np.int64)
 
     def one(self, key, cam, moved):
         """Colour and depth of one key seen from cam. moved: where the key's moving points are now."""
-        W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32)
+        W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32); sure = np.zeros((H, W), np.float32)
         carry(key['z'], key['cam'], cam, self.land); place(*key['ij'], moved, cam, self.land)
-        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], self.land, self.near, self.far, self.scale, rgb, z)
-        return rgb, z
+        bins(self.land, H, W, self.near, self.far); fetch(key['rgb'], key['z'], self.land, self.near, self.far, self.scale, rgb, z, sure)
+        return rgb, z, sure
 
     def frame(self, keys, cam, wt, inner, moved):
         got = [self.one(k, cam, m) for k, m in zip(keys, moved)]
         W, H = self.size; rgb = np.zeros((H, W, 3), np.float32); z = np.zeros((H, W), np.float32)
-        blend(np.stack([g[0] for g in got]), np.stack([g[1] for g in got]), np.array(wt), np.array(inner), rgb, z)
+        blend(np.stack([g[0] for g in got]), np.stack([g[1] for g in got]), np.stack([g[2] for g in got]), np.array(wt), np.array(inner), rgb, z)
         return rgb, z, patch(rgb, z)

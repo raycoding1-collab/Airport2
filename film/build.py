@@ -11,6 +11,12 @@ import shots
 from shots import FPS
 
 
+WIDER = 1.03                                                      # keys see a little past the frame, so its edges are always filled
+
+
+def key_size(scale): return 2 * round(shots.W * scale * WIDER / 2), 2 * round(shots.H * scale * WIDER / 2)
+
+
 def key_times(shot, a, b):
     n = shot['every']; return [k * n for k in range(math.floor(a / n) - 1, math.ceil((b - 1) / n) + 2)]
 
@@ -24,7 +30,7 @@ def jobs(work, shot, scale, a, b, tag='', **k):
     for f in ks:
         out = spot(work, shot, f, scale, tag)
         if os.path.exists(out + '.exr'): continue
-        j = dict(out=out, shot=shot['name'], t=f / FPS, w=round(shots.W * scale), h=round(shots.H * scale), spp=shot['spp'], seed=f + 100, index=True, **shot.get('job', {}), **k)
+        w, h = key_size(scale); j = dict(out=out, shot=shot['name'], t=f / FPS, w=w, h=h, tan=shots.view(shot, f / FPS)['tan'] * w / round(shots.W * scale), spp=shot['spp'], seed=f + 100, index=True, **shot.get('job', {}), **k)
         p = f"{work}/jobs/k_{shots.SHOTS.index(shot):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
     print(f"{shot['name']}{tag}: {n} keys queued of {len(ks)}")
 
@@ -68,7 +74,7 @@ class Shot:
     def __init__(self, work, shot, scale, tag=''):
         from warp import Warper
         self.work, self.shot, self.scale, self.tag = work, shot, scale, tag; self.W, self.H = round(shots.W * scale), round(shots.H * scale)
-        self.warp = Warper(self.W, self.H, self.W, self.H); self.keys = {}; self.folk = folk(work)
+        w, h = key_size(scale); self.warp = Warper(self.W, self.H, w, h); self.keys = {}; self.folk = folk(work)
 
     def key(self, f):
         if f not in self.keys:
