@@ -1,6 +1,6 @@
 """Volumetric mist, sunbeams and final grade, computed per pixel from a render's depth.
 
-Usage: python mist.py RENDER_BASENAME OUT.png SKY.exr CACHE_DIR [EXPOSURE] [MIST 0-2]
+Usage: python mist.py RENDER_BASENAME OUT.png SKY.exr CACHE_DIR [EXPOSURE] [MIST 0-2] [LOOK]
 Mist fills the gorge, thins over the plateau and thickens where the falls land. A shadow map of
 the terrain decides where sunlight reaches it, which is what makes the beams between the peaks.
 """
@@ -152,6 +152,7 @@ def grade(x, out, exposure, look='AgX - High Contrast'):
 
 def main():
     base, out, sky, cache = sys.argv[1:5]
+    look = sys.argv[7] if len(sys.argv) > 7 else 'High Contrast'
     exposure, amount = (float(sys.argv[k]) if len(sys.argv) > k else d for k, d in ((5, .2), (6, 1.0)))
     t = time.time(); m = json.load(open(base + '.json'))
     rgb, z = read_exr(base + '.exr')
@@ -164,13 +165,13 @@ def main():
     sun = np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
     noise = sum(value_noise(64, c, 80 + c) * w for c, w in ((4, .5), (8, .3), (16, .2))).astype(np.float32)
     noise = (noise - noise.min()) / np.ptp(noise)
-    fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([17.0, 12.2, 8.0]), amb, shade, noise, amount, 84)
+    fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([17.0, 12.6, 9.0]) * (0 if m['dusk'] else 1), amb, shade, noise, amount, 84)
     fog = gaussian_filter(fog, (.7, .7, 0))                     # hides the hard edges of the depth pass
     x = rgb * fog[..., 3:] + fog[..., :3]
     x = x + .10 * bloom(x)
     yy, xx = np.mgrid[-1:1:x.shape[0] * 1j, -1:1:x.shape[1] * 1j]
     x = x * (1 - .16 * np.clip((xx ** 2 + yy ** 2) / 2, 0, 1) ** 1.3)[..., None].astype(np.float32)
-    grade(x, out, exposure)
+    grade(x, out, exposure, 'AgX - ' + look)
     print(f"{m['view']}: shadow map {t1 - t:.0f}s, mist and grade {time.time() - t1:.0f}s, ambient {amb.round(2)}")
 
 

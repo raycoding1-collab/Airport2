@@ -114,8 +114,36 @@ def vines(count=130000):
     p = np.stack([r * np.cos(a), r * np.sin(a), 1.3 + 2.5 * i + .12 - drop], -1)
     n = np.stack([-np.cos(a), -np.sin(a), 0 * a + .5], -1) + g.normal(0, .5, (count, 3)); n /= np.linalg.norm(n, axis=1, keepdims=True)
     u = np.cross(n, g.normal(size=(count, 3))); u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(n, u)
-    s = g.uniform(.06, .13, (count, 1))
+    m = count                                                   # and down the end walls, which are taller
+    i, k, side = g.integers(0, 6, m), g.integers(0, ARMS, m), g.choice([-1, 1], m)
+    r = 50 + 9.5 * i + g.uniform(0, 9.4, m); a = a0 + k * SECTOR + side * (.36 - .022 * i)
+    long = (1.0 + 2.5 * i) * np.clip(fbm(r * 5 + 90 * i, k * 31. + side * 9, 6, 3, 92) * 2.0 - .42, .05, 1)
+    drop = g.random(m) ** 1.25 * long; out = .05 + .4 * g.random(m)
+    t = np.stack([-np.sin(a), np.cos(a), 0 * a], -1) * side[:, None]
+    p = np.concatenate([p, np.stack([r * np.cos(a), r * np.sin(a), 1.3 + 2.5 * i + .1 - drop], -1) + t * out[:, None]])
+    n2 = t + [0, 0, .5] + g.normal(0, .5, (m, 3)); n2 /= np.linalg.norm(n2, axis=1, keepdims=True)
+    u2 = np.cross(n2, g.normal(size=(m, 3))); u2 /= np.linalg.norm(u2, axis=1, keepdims=True)
+    u, w = np.concatenate([u, u2]), np.concatenate([w, np.cross(n2, u2)]); count += m
+    s = g.uniform(.07, .16, (count, 1))
     return np.stack([p - u * s, p + w * s * .6, p + u * s, p - w * s * .6], 1).reshape(-1, 3), np.arange(4 * count).reshape(-1, 4)
+
+
+def lanterns(count=760):
+    """Paper lanterns drifting up around the fall in a spiral, and uplights at the foot of each column."""
+    g = np.random.default_rng(97); t = g.random(count)
+    a = g.integers(0, 3, count) * 2 * math.pi / 3 + 5.2 * t + g.normal(0, .28, count)
+    r = 34 + 150 * (1 - t) ** 1.1 + g.normal(0, 6, count); r = np.maximum(r, 24)
+    x, y = r * np.cos(a), r * np.sin(a)
+    z = np.minimum(9 + 34 * t + g.normal(0, 3, count), roof(x, y)[0] - 5)
+    body = loft([(0, 0, -.55, .02, .02), (0, 0, -.55, .26, .26), (0, 0, -.1, .40, .40), (0, 0, .35, .38, .38), (0, 0, .55, .20, .20), (0, 0, .56, .02, .02)], 10)
+    v = (body[0][None] * g.uniform(.7, 1.25, (count, 1, 1)) + np.stack([x, y, z], -1)[:, None]).reshape(-1, 3)
+    f = (body[1][None] + np.arange(count)[:, None, None] * len(body[0])).reshape(-1, 4)
+    ring = np.linspace(0, 2 * math.pi, 33); up = []
+    for k in range(12):
+        b = k * math.pi / 6 + math.pi / 12; c = np.array([138 * math.cos(b), 138 * math.sin(b)])
+        q = lambda e: c + e * np.stack([np.cos(ring), np.sin(ring)], -1)
+        up.append(ribbon(q(2.6), q(3.5), .36))
+    return (v, f), merge(up)
 
 
 def arm_falls():
@@ -174,6 +202,9 @@ def build():
     d, g, r = walkways(); add_mesh('Walkways', *d, pale, False); add_mesh('Balustrades', *g, arch_glass('Balustrade', (.88, .95, .93)), False); add_mesh('Handrails', *r, brass)
     from nature import leaf_material
     add_mesh('Vines', *vines(), leaf_material('Vine', (.030, .075, .014), (.075, .13, .025)), False)
+    l, up = lanterns()
+    add_mesh('Lanterns', *l, principled('Lantern paper', (1, .75, .45), .8, Emission_Color=(1, .55, .20, 1), Emission_Strength=26.0)[0])
+    add_mesh('Column uplights', *up, principled('Uplight', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=170.0)[0], False)
     f, uv = arm_falls(); add_mesh('Arm falls', *f, falling_water('Arm water', .9, .09, .38), True, uv)
     red, yellow, carts, cabs, dark = markings()
     add_mesh('Safety lines', *red, principled('Red paint', (.55, .03, .02), .5)[0], False); add_mesh('Lead-in lines', *yellow, principled('Yellow paint', (.80, .52, .03), .5)[0], False)
