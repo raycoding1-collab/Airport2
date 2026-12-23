@@ -55,7 +55,9 @@ def leaf_material(name, dark, light):
     b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .55
     info, ramp = N('ShaderNodeObjectInfo'), N('ShaderNodeValToRGB')
     ramp.color_ramp.elements[0].color = (*dark, 1); ramp.color_ramp.elements[1].color = (*light, 1)
-    L(info.outputs['Random'], ramp.inputs[0]); L(ramp.outputs[0], b.inputs['Base Color'])
+    each, a, z = N('ShaderNodeNewGeometry'), N('ShaderNodeMath'), N('ShaderNodeMath')     # shade varies by tree and by leaf
+    a.operation, z.operation = 'MULTIPLY', 'MULTIPLY_ADD'; a.inputs[1].default_value = .45; z.inputs[1].default_value = .55
+    L(each.outputs['Random Per Island'], a.inputs[0]); L(info.outputs['Random'], z.inputs[0]); L(a.outputs[0], z.inputs[2]); L(z.outputs[0], ramp.inputs[0]); L(ramp.outputs[0], b.inputs['Base Color'])
     tr, mix = N('ShaderNodeBsdfTranslucent'), N('ShaderNodeMixShader')
     gain = N('ShaderNodeMix'); gain.data_type = 'RGBA'; gain.blend_type = 'MULTIPLY'
     gain.inputs[0].default_value = 1; gain.inputs[7].default_value = (1.5, 1.7, .5, 1)
@@ -65,7 +67,7 @@ def leaf_material(name, dark, light):
     return m
 
 
-def species():
+def species(leaves=22000):
     """Tree models, kept in a hidden collection for instancing."""
     import bpy
     from landform import principled
@@ -74,7 +76,7 @@ def species():
              ('Fir', (.010, .030, .012), (.028, .060, .020), 17, 3.9, .85), ('Ginkgo', (.10, .10, .012), (.30, .19, .015), 13, 4.6, .3))
     col = bpy.data.collections.new('Trees'); bpy.context.scene.collection.children.link(col)
     for i, (name, dark, light, tall, wide, conic) in enumerate(kinds):
-        v, f, nw = tree(40 + i, 2600, tall, wide, .62, conic)
+        v, f, nw = tree(40 + i, leaves, tall, wide, 31.5 / math.sqrt(leaves), conic)
         ob = add_mesh(f'{i} {name}', v, f, bark, False)
         ob.data.materials.append(leaf_material(name, dark, light))
         mi = np.zeros(len(ob.data.polygons), np.int32); mi[nw:] = 1
