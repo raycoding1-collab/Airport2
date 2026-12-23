@@ -14,6 +14,7 @@ from landform import R_RING, W_RING, warped
 from preview import VIEWS
 
 LEAVES = ('Vines', 'Roof garden', 'Roof flowers')
+STEPS = {'Mountains': 16, 'Terraced gardens': 64, 'Dam': 128, 'Dam falls': 128}      # positions are rounded to 1/256 m, or to these
 
 
 def read(coll, name, shape, kind=np.float32):
@@ -109,6 +110,19 @@ def check(ob, faces, middle):
     return good
 
 
+def thin_trees(col, share, g):
+    """Garden trees keep a share of their leaves. Each leaf is three faces, stored a third of the list apart; the unused species goes."""
+    used = {int(k) for ob in bpy.data.objects for m in ob.modifiers if m.name == 'Instances' and any(getattr(n.inputs[0], 'default_value', None) == col for n in m.node_group.nodes if n.type == 'COLLECTION_INFO')
+            for k in np.unique(read(ob.data.attributes['kind'].data, 'value', len(ob.data.vertices), np.int32))}
+    for i, ob in enumerate(sorted(col.objects, key=lambda o: o.name)):
+        old = ob.data; f = len(old.polygons); v, l, mi = read(old.vertices, 'co', (len(old.vertices), 3)), read(old.loops, 'vertex_index', (f, 4), np.int32), read(old.polygons, 'material_index', f, np.int32)
+        wood, leaf = l[mi == 0], l[mi == 1].reshape(3, -1, 4); leaf = leaf[:, g.random(leaf.shape[1]) < (share if i in used else 0)].reshape(-1, 4)
+        l = np.concatenate([wood, leaf]); u, j = np.unique(l, return_inverse=True); me = bpy.data.meshes.new(old.name); me.from_pydata(np.round(v[u] * 512) / 512, [], j.reshape(-1, 4)); me.update()
+        for m in old.materials: me.materials.append(m)
+        me.polygons.foreach_set('material_index', np.r_[np.zeros(len(wood), np.int32), np.ones(len(leaf), np.int32)]); ob.data = me; bpy.data.meshes.remove(old)
+        print(f'slim: {ob.name}, {len(leaf) // 3:,} leaves', '' if i in used else '(not planted anywhere)')
+
+
 def small_sky(path):
     """The same picture in half precision with DWA compression: about 5 MB instead of 400."""
     import OpenEXR
@@ -127,7 +141,7 @@ def main(src, out, share=.3, sky=None):
         me = ob.data; n, f = len(me.vertices), len(me.polygons)
         if len(me.loops) != 4 * f or read(me.polygons, 'material_index', f, np.int32).any(): continue
         v, l = read(me.vertices, 'co', (n, 3)), read(me.loops, 'vertex_index', (f, 4), np.int32)
-        at, k = None, 32 if ob.name == 'Mountains' else 256; v = np.round(v * k) / k; smooth = bool(read(me.polygons, 'use_smooth', f, bool).mean() > .5); flow = None
+        at, k = None, STEPS.get(ob.name, 256); v = np.round(v * k) / k; smooth = bool(read(me.polygons, 'use_smooth', f, bool).mean() > .5); flow = None
         if 'flow' in me.uv_layers:
             flow = np.empty((n, 2), np.float32); flow[l.ravel()] = read(me.uv_layers['flow'].data, 'uv', (4 * f, 2)); flow = np.round(flow * 256) / 256
         if n == 4 * f and flow is None:                         # leaves: each quad is every other cell of a long two-point strip
@@ -142,9 +156,12 @@ def main(src, out, share=.3, sky=None):
         c = v[l0].mean(1); v = full if at else v; points_only(ob, v[table], keep, back, smooth, None if flow is None else flow[table])
         if not check(ob, len(l0), (c.mean(0), c.std(0))): raise SystemExit(f'slim: {ob.name} did not rebuild correctly')
         print(f'slim: {ob.name}, {len(l0):,} faces kept as {table.size:,} points')
+    if 'Garden trees' in bpy.data.collections: thin_trees(bpy.data.collections['Garden trees'], .7, g)
     for me in bpy.data.meshes:                                  # rounded numbers compress well
+        for a in ('size', 'turn'):
+            if a in me.attributes: q = me.attributes[a].data; q.foreach_set('value', np.round(read(q, 'value', len(q)) * 128) / 128)
         if len(me.vertices):
-            v = read(me.vertices, 'co', (len(me.vertices), 3)); k = 256 if np.ptp(v, axis=0).max() > 100 else 2048
+            v = read(me.vertices, 'co', (len(me.vertices), 3)); k = min(STEPS.get(me.name.removesuffix(' points'), 256), 256) if np.ptp(v, axis=0).max() > 100 else 1024
             me.vertices.foreach_set('co', (np.round(v * k) / k).ravel()); me.update()
     for ob in bpy.data.objects:                                 # half a million trees would stall the viewport; renders still show them
         for m in ob.modifiers:
@@ -162,7 +179,7 @@ def main(src, out, share=.3, sky=None):
         import zstandard as z                                   # Blender's own format, with a longer memory than Blender uses
         bpy.ops.wm.save_as_mainfile(filepath=out + '.raw', compress=False, copy=True)
         with open(out + '.raw', 'rb') as a, open(out, 'wb') as b:
-            z.ZstdCompressor(compression_params=z.ZstdCompressionParameters.from_level(12, window_log=27, enable_ldm=True)).copy_stream(a, b)
+            z.ZstdCompressor(compression_params=z.ZstdCompressionParameters.from_level(17, window_log=27, enable_ldm=True, threads=2)).copy_stream(a, b)
         os.remove(out + '.raw')
     except ImportError:
         bpy.ops.wm.save_as_mainfile(filepath=out, compress=True, copy=True)

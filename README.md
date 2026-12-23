@@ -16,7 +16,7 @@ python src/sky.py "$PWD/work/sky"  8192 13  60 .60 1    # morning sky, writes wo
 python src/sky.py "$PWD/work/dusk" 8192 0.4 60 .58 1    # dusk sky
 src/build.sh "$PWD/work" "$PWD/work/sky.exr" 1.0        # writes work/airport.blend
 src/finals.sh "$PWD/work" "$PWD/work/out" 3840          # all 4K views, resumable
-python src/slim.py work/airport.blend cloudwater.blend .2 work/dusk.exr   # compact copy, about 100 MB
+python src/slim.py work/airport.blend cloudwater.blend .3 work/dusk.exr   # compact copy, about 93 MB
 ```
 
 Use a forest density of `0.4` instead of `1.0` for quick tests. `work/airport.blend` opens in Blender 5.2.
@@ -48,6 +48,7 @@ Save the two sprite sheets as `site/trees.webp` and `site/people.webp`, copy `vi
 | `dam.py`, `flow.py` | Dam, spillways, foam, viaduct and trains |
 | `halo.py` | The Halo and its water veil |
 | `arms.py`, `shore.py` | Stream gardens in the arms, lake promenade |
+| `plants.py` | Ferns, hostas, azaleas, grasses and trailing plants |
 | `aircraft.py`, `life.py` | Aircraft, people, vehicles, lamps, markings |
 | `render.py`, `mist.py`, `finals.sh` | Final images |
 | `slim.py` | Compact scene file: stores points and rebuilds the surfaces with Geometry Nodes |
