@@ -1,0 +1,110 @@
+"""Key frames in, finished frames out.
+
+Usage: python build.py jobs WORKDIR SHOT [SCALE] [T0 T1]        queue a shot's key frames for server.py
+       python build.py make WORKDIR SHOT OUT.mp4 [SCALE] [T0 T1] build every frame between them and encode
+SCALE shrinks everything for tests. Keys lie every shot['every'] frames, two extra on each side for the blend.
+"""
+import json, math, os, subprocess, sys, time
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '..', 'src')]
+import shots
+from shots import FPS
+
+
+def key_times(shot, a, b):
+    n = shot['every']; return [k * n for k in range(math.floor(a / n) - 1, math.ceil((b - 1) / n) + 2)]
+
+
+def spot(work, shot, f, scale, tag=''): return f"{work}/keys/{shot['name']}{tag}_{scale:g}_{f + 100:04d}"
+
+
+def jobs(work, shot, scale, a, b, tag='', **k):
+    """Every other key first, so an early look at the whole shot is possible."""
+    os.makedirs(work + '/keys', exist_ok=True); ks = key_times(shot, a, b); n = 0
+    for f in ks:
+        out = spot(work, shot, f, scale, tag)
+        if os.path.exists(out + '.exr'): continue
+        j = dict(out=out, shot=shot['name'], t=f / FPS, w=round(shots.W * scale), h=round(shots.H * scale), spp=shot['spp'], seed=f + 100, index=True, **shot.get('job', {}), **k)
+        p = f"{work}/jobs/k_{shots.SHOTS.index(shot):02d}{tag}_{f + 100:04d}"; open(p + '.tmp', 'w').write(json.dumps(j)); os.rename(p + '.tmp', p + '.json'); n += 1
+    print(f"{shot['name']}{tag}: {n} keys queued of {len(ks)}")
+
+
+def load(path, W, H):
+    import OpenEXR
+    from warp import pack
+    with OpenEXR.File(path + '.exr', separate_channels=True) as f:
+        c = {k: v for part in f.parts for k, v in ((n, ch.pixels) for n, ch in part.channels.items())}
+    pick = lambda e: next(v for k, v in c.items() if k.endswith(e))
+    z = next(v for k, v in c.items() if 'Depth' in k or k.endswith('.Z')).astype(np.float32); m = json.load(open(path + '.json')); idx = next((v for k, v in c.items() if 'Object Index' in k or 'IndexOB' in k), z * 0)
+    ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); jj, ii = np.nonzero(ids)
+    u = (2 * (ii + .5) / m['w'] - 1) * m['tan']; v = (1 - 2 * (jj + .5) / m['h']) * m['tan'] * m['h'] / m['w']
+    pos = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[jj, ii][:, None].astype(float)
+    return dict(rgb=np.stack([pick('Combined.' + k) for k in 'RGB'], -1).astype(np.float32), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
+
+
+class Shot:
+    def __init__(self, work, shot, scale, tag=''):
+        from warp import Warper
+        self.work, self.shot, self.scale, self.tag = work, shot, scale, tag; self.W, self.H = round(shots.W * scale), round(shots.H * scale)
+        self.warp = Warper(self.W, self.H, self.W, self.H); self.keys = {}; self.folk = folk(work)
+
+    def key(self, f):
+        if f not in self.keys:
+            if len(self.keys) > 5: del self.keys[min(self.keys)]
+            p = spot(self.work, self.shot, f, self.scale, self.tag); self.keys[f] = load(p, self.W, self.H) if os.path.exists(p + '.exr') else None
+        return self.keys[f]
+
+    def frame(self, f):
+        """Linear light and depth for frame f (fractions allowed)."""
+        import motion
+        from warp import weights, pack
+        n = self.shot['every']; b = math.floor(f / n); p = f / n - b; t = f / FPS; cam = pack(shots.view(self.shot, t), self.W, self.H); use = []
+        for i, w in enumerate(weights(p)):
+            k = self.key((b + i - 1) * n)
+            if k is not None and w > 1e-3: use.append((k, w, i in (1, 2) if p > 1e-6 else i == 1))
+        moved = [motion.advance(k['pos'], k['ids'], k['t'], t, self.shot, self.folk) if len(k['ids']) else k['pos'] for k, _, _ in use]
+        return (*self.warp.frame([k for k, _, _ in use], cam, [w for _, w, _ in use], [i for _, _, i in use], moved), cam, t)
+
+
+def folk(work):
+    """The crowd's headings and speeds, saved by the render side (motion.save_folk) so both sides agree."""
+    from motion import People
+    p = work + '/folk.npz'
+    if not os.path.exists(p): return None
+    d = np.load(p); out = []
+    for i in (0, 1):
+        f = People.__new__(People); f.__dict__ = {k[1:]: d[k] for k in d if k[0] == str(i)}; out.append(f)
+    return out
+
+
+def grading(shot, t):
+    g = shot['grade']; q = t / shot['secs']
+    if 'dawn' in shot:                                            # opens in half light, then the sun comes up
+        stops, secs = shot['dawn']; e = min(max(t / secs, 0), 1); g = (g[0] - stops * (1 - e * e * (3 - 2 * e)), *g[1:])
+    if 'grade_in' in shot:
+        e = min(max((q - .55) / .3, 0), 1); e = e * e * (3 - 2 * e); return (g[0] + (shot['grade_in'][0] - g[0]) * e, g[1], g[2]), e, shot['grade_in'][2]
+    return g, 0., None
+
+
+def encoder(out, W, H, crf=14):
+    return subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf),
+                             '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
+
+
+def make(work, shot, out, scale, a, b, tag='', still=None):
+    from finish import Finish
+    S = Shot(work, shot, scale, tag); F = Finish(work); enc = encoder(out, S.W, S.H) if out else None; t0 = time.time(); holes = 0
+    for f in range(a, b):
+        rgb, z, left, cam, t = S.frame(f); holes = max(holes, left); g, e, look = grading(shot, t)
+        x = F.light(rgb, z, cam, t, g, float(shot.get('dusk') is True), shot.get('pale', False)); im = F.show(x, g, f)
+        if e > 0: im = (im * (1 - e) + F.show(x, (g[0], g[1], look), f) * e + .5).astype(np.uint8)
+        if still: from PIL import Image; Image.fromarray(im).save(f'{still}_{f:04d}.png')
+        if enc: enc.stdin.write(im.tobytes())
+    if enc: enc.stdin.close(); enc.wait()
+    print(f"{shot['name']}: {b - a} frames, {(time.time() - t0) / max(b - a, 1):.1f}s each, at most {holes} pixels filled in")
+
+
+if __name__ == '__main__':
+    mode, work, name = sys.argv[1:4]; shot = shots.BY[name]; rest = sys.argv[4:]; out = rest.pop(0) if mode == 'make' else None
+    scale = float(rest[0]) if rest else 1.; a, b = (int(rest[1]), int(rest[2])) if len(rest) > 2 else (0, shots.frames(shot))
+    jobs(work, shot, scale, a, b) if mode == 'jobs' else make(work, shot, out, scale, a, b)
