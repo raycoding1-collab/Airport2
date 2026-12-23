@@ -116,7 +116,7 @@ def build():
     pale = principled('Lattice', (.78, .74, .66), .45)[0]
     stone = principled('Terrace stone', (.60, .55, .47), .55)[0]
     soil = principled('Moss', (.035, .070, .015), .95)[0]
-    warm = principled('Warm light', (1, .7, .4), .5, Emission_Color=(1, .60, .26, 1), Emission_Strength=30.0)[0]
+    warm = principled('Warm light', (1, .7, .4), .5, Emission_Color=(1, .60, .26, 1), Emission_Strength=14.0)[0]
     pool = principled('Pool', (.010, .055, .055), .03, IOR=1.33)[0]
     beams = lattice(); add_mesh('Roof lattice', *beams, pale, False)
     add_mesh('Reed columns', *columns(), pale)

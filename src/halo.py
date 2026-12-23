@@ -85,7 +85,7 @@ def garden_spots(n=520):
 def build():
     pearl = principled('Halo pearl', (.80, .79, .75), .25, Coat_Weight=.6)[0]
     steel = principled('Cable steel', (.70, .72, .74), .25, Metallic=.9)[0]
-    warm = principled('Halo light', (1, .7, .4), .5, Emission_Color=(1, .62, .30, 1), Emission_Strength=9.0)[0]
+    warm = principled('Halo light', (1, .7, .4), .5, Emission_Color=(1, .62, .30, 1), Emission_Strength=42.0)[0]
     z = Z_TOP
     add_mesh('Halo hull', *lathe([(74.6, z + 4), (74.2, z + 1.4), (77, z - 1.6), (84, z - 3.4), (92, z - 2.6), (100, z + .6), (104.5, z + 3.4), (105.4, z + 4.4)]), pearl)
     add_mesh('Halo roof', *lathe([(105.4, z + 8.6), (105.2, z + 9.6), (102, z + 11.0), (98.6, z + 12.4), (98.2, z + 11.2)]), pearl)

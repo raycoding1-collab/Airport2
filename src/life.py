@@ -203,8 +203,8 @@ def build():
     from nature import leaf_material
     add_mesh('Vines', *vines(), leaf_material('Vine', (.030, .075, .014), (.075, .13, .025)), False)
     l, up = lanterns()
-    add_mesh('Lanterns', *l, principled('Lantern paper', (1, .75, .45), .8, Emission_Color=(1, .55, .20, 1), Emission_Strength=26.0)[0])
-    add_mesh('Column uplights', *up, principled('Uplight', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=170.0)[0], False)
+    add_mesh('Lanterns', *l, principled('Lantern paper', (1, .75, .45), .8, Emission_Color=(1, .55, .20, 1), Emission_Strength=16.0)[0])
+    add_mesh('Column uplights', *up, principled('Uplight', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=38.0)[0], False)
     f, uv = arm_falls(); add_mesh('Arm falls', *f, falling_water('Arm water', .9, .09, .38), True, uv)
     red, yellow, carts, cabs, dark = markings()
     add_mesh('Safety lines', *red, principled('Red paint', (.55, .03, .02), .5)[0], False); add_mesh('Lead-in lines', *yellow, principled('Yellow paint', (.80, .52, .03), .5)[0], False)
