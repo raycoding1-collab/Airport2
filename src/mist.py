@@ -142,6 +142,22 @@ def calm_sky(rgb, z, r):
     return out
 
 
+def behind_glass(fog, z, rgb, m):
+    """Dark glass tiles on the roof's skyline show the far mountains, so they take the mist of what lies behind them."""
+    from scipy.ndimage import distance_transform_edt
+    from terminal import is_glass, roof
+    h, w = z.shape; far = z > 900; x, y, up = m['loc']; top, edge, _ = roof(np.array([x]), np.array([y]))
+    if not far.any() or far.all() or (edge[0] > 0 and up < top[0]): return fog                  # nothing to do indoors
+    d, near = distance_transform_edt(~far, return_indices=True); d *= 3840 / w
+    j, i = np.nonzero((d < 24) & ~far); lum = rgb[j, i] @ np.array([.2126, .7152, .0722], np.float32); k = lum < .16; j, i, lum = j[k], i[k], lum[k]
+    u, v = (2 * (i + .5) / w - 1) * m['tan'], (1 - 2 * (j + .5) / h) * m['tan'] * h / w
+    p = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[j, i][:, None]
+    top, edge, across = roof(p[:, 0], p[:, 1]); k = (edge > -1) & (np.abs(p[:, 2] - top) < 3) & is_glass(across, np.hypot(p[:, 0], p[:, 1]), .06)
+    j, i = j[k], i[k]; b = (np.clip((.16 - lum[k]) / .08, 0, 1) * np.clip((24 - d[j, i]) / 8, 0, 1))[:, None].astype(np.float32)
+    out = fog.copy(); out[j, i] = fog[j, i] * (1 - b) + fog[near[0][j, i], near[1][j, i]] * b
+    return out
+
+
 def read_exr(path):
     import OpenEXR
     with OpenEXR.File(path, separate_channels=True) as f:
@@ -196,6 +212,7 @@ def main():
     noise = (noise - noise.min()) / np.ptp(noise)
     fog = march(z, np.array(m['loc']), np.array(m['rot']), m['tan'], sun, np.array([19.0, 15.5, 12.5] if pale else [17.0, 12.6, 9.0]) * (0 if m['dusk'] else 1), amb, shade, noise, amount, 84)
     fog = soften(soften(fog, z, 3), z, 2)
+    fog = behind_glass(fog, z, rgb, m)
     fog = gaussian_filter(fog, (.7, .7, 0))                     # hides the hard edges of the depth pass
     x = rgb * fog[..., 3:] + fog[..., :3]
     x = x + .10 * bloom(x)

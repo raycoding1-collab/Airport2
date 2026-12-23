@@ -148,7 +148,7 @@ def stands():
             face = edge - spot; ahead = on - spot
             face, ahead = face / np.linalg.norm(face), ahead / np.linalg.norm(ahead)
             d = face * .87 + ahead * .50; d /= np.linalg.norm(d)  # nosed in at an angle, so it can roll out forwards
-            kind = bool((i + k) % 3)
+            kind = bool((i + k) % 3) or (k, i) == (4, 2)            # from the gates camera an airliner here would hide its wing edge-on
             out.append((kind, k, r, spot, d))
     return out
 
