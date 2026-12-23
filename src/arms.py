@@ -89,7 +89,12 @@ def undergrowth(per=300, blades=26):
             side = 1 if (n + k) % 2 else -1; t = g.random(per); r = a + 3 + (b - a - 6) * t; m = 5.6 * np.sin(math.pi * t) ** .8; u = g.uniform(.05, .95, per)
             z = SEAT - .1 + np.sin(math.pi * t) * np.sin(math.pi * u) ** .7
             at.append(np.c_[place(r, stream(r, k) + side * (HALF + KERB + m * u), k), z][m > .8])
-    c = np.concatenate(at); n = len(c); size = g.uniform(.55, 1.25, n); bloom = fbm(c[:, 0] + 500, c[:, 1] + 500, 9, 3, 148) > .56
+    return rosettes(np.concatenate(at), blades)
+
+
+def rosettes(c, blades=26, seed=147):
+    """Fern clumps at the given points, with azaleas in patches."""
+    g = np.random.default_rng(seed); n = len(c); size = g.uniform(.55, 1.25, n); bloom = fbm(c[:, 0] + 500, c[:, 1] + 500, 9, 3, 148) > .56
     i = np.repeat(np.arange(n), blades); q = len(i); a = g.uniform(0, 2 * math.pi, q); e = np.radians(g.uniform(22, 78, q)); s = size[i] * g.uniform(.45, .85, q)
     out = np.stack([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)], -1); tan = np.stack([-np.sin(a), np.cos(a), 0 * a], -1)
     w = (s * g.uniform(.07, .13, q))[:, None]; s = s[:, None]; p = c[i]; mid = p + out * s * .55 + [0, 0, .06]; tip = p + out * s - [0, 0, 1] * (s * .22)
@@ -101,11 +106,11 @@ def undergrowth(per=300, blades=26):
     return [(v.reshape(-1, 3), np.arange(len(v) * 4).reshape(-1, 4)) for v in (leaves, petals)]
 
 
-def uplights(trees):
-    """A pair of small lamps in the moss at the foot of each tree."""
+def uplights(trees, turns=(0, 2.6)):
+    """Small lamps in the moss at the foot of each tree."""
     a = np.linspace(0, 2 * math.pi, 13); parts = []
     for i, (x, y, z) in enumerate(trees):
-        for b in (i * 2.4, i * 2.4 + 2.6):
+        for b in (i * 2.4 + q for q in turns):
             c = np.array([x + 1.5 * math.cos(b), y + 1.5 * math.sin(b)]); d = lambda e: c + e * np.stack([np.cos(a), np.sin(a)], -1)
             parts.append(ribbon(d(.02), d(.24), z + .62))
     return merge(parts)

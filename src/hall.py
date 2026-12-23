@@ -112,6 +112,39 @@ def garden(spots, name='Terrace trees', small=.28, big=.68):
     ob.modifiers.new('Instances', 'NODES').node_group = bpy.data.node_groups['Forest']
 
 
+def planting(spots):
+    """Ferns, azaleas and lights for the terraces."""
+    from arms import rosettes, uplights
+    from nature import leaf_material
+    fern, petals = rosettes(undergrowth(), 24, 15)
+    add_mesh('Terrace ferns', *fern, leaf_material('Terrace fern', (.045, .11, .020), (.11, .20, .035)), False)
+    add_mesh('Terrace azaleas', *petals, principled('Terrace azalea', (.62, .07, .17), .6)[0], False)
+    add_mesh('Wall washers', *washers(), principled('Washer', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=30.0)[0], False)
+    add_mesh('Terrace uplights', *uplights(spots[::3] - [0, 0, .42], (0,)), principled('Terrace uplight', (1, .85, .65), .5, Emission_Color=(1, .80, .52, 1), Emission_Strength=260.0)[0], False)
+
+
+def undergrowth():
+    """Where ferns grow on the terraces: thickest along the edges."""
+    g = np.random.default_rng(14); a0 = arm_angle(R_HUB) + SECTOR / 2; out = []
+    for k in range(ARMS):
+        for i in range(6):
+            n = 300; r0 = 50 + 9.5 * i; h = .36 - .022 * i; r = r0 + .5 + 7.6 * g.random(n) ** 1.6; a = g.uniform(-1, 1, n)
+            a = np.where(g.random(n) < .4, np.sign(a) * (1 - .10 * g.random(n)), a) * (h - .4 / r)
+            a = a0 + k * SECTOR + a; out.append(np.stack([r * np.cos(a), r * np.sin(a), np.full(n, 1.3 + 2.5 * i + .08)], -1))
+    return np.concatenate(out)
+
+
+def washers():
+    """Light strips at the foot of the walls along each aisle, grazing the vines."""
+    a0 = arm_angle(R_HUB) + SECTOR / 2; parts = []
+    for k in range(ARMS):
+        for i in range(6):
+            for s in (-1, 1):
+                r = np.linspace(50.4 + 9.5 * i, 58.8 + 9.5 * i, 8); a = a0 + k * SECTOR + s * (.36 - .022 * i); t = s * np.array([-math.sin(a), math.cos(a)])
+                p = np.outer(r, [math.cos(a), math.sin(a)]); parts.append(ribbon(p + t * .34, p + t * .44, .34))
+    return merge(parts)
+
+
 def build():
     pale = principled('Lattice', (.78, .74, .66), .45)[0]
     stone = principled('Terrace stone', (.60, .55, .47), .55)[0]
@@ -122,7 +155,7 @@ def build():
     add_mesh('Reed columns', *columns(), pale)
     s, g, l, spots = terraces()
     add_mesh('Terraces', *s, stone, False); add_mesh('Terrace moss', *g, soil, False); add_mesh('Terrace lights', *l, warm, False)
-    garden(spots)
+    garden(spots); planting(spots)
     v, f = sweep(.2, R_PIT + 1, lambda r: r * 0 + POOL_Z + .16 * np.sin(r * 1.7) * np.exp(-r / 26), 90, 256)
     add_mesh('Pool', v, f, pool)
     ang = np.linspace(0, 2 * math.pi, 361); d = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)

@@ -27,28 +27,49 @@ def box(c, s):
     return v, np.array([(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
 
 
+def body(rows, n=16, fine=5, fold=0.0, seed=0):
+    """A loft through a few key sections, rounded by a spline, with optional cloth folds."""
+    from scipy.interpolate import PchipInterpolator
+    r = np.array(rows, float); t = np.arange(len(r)); r = PchipInterpolator(t, r)(np.linspace(0, len(r) - 1, (len(r) - 1) * fine + 1))
+    v, f = loft(r, n)
+    if fold:
+        a = np.tile(np.linspace(0, 2 * math.pi, n, endpoint=False), len(r)); c = np.repeat(r[:, :2], n, 0); z = v[:, 2]
+        w = 1 + fold * (np.sin(5 * a + 9 * z + seed) * .6 + np.sin(3 * a - 23 * z + 2 * seed) * .4)
+        v[:, :2] = c + (v[:, :2] - c) * w[:, None]
+    return v, f
+
+
 def figure(seed):
-    """A dressed traveller facing +Y: legs, coat or jacket, arms, head, hair and sometimes luggage."""
-    g = np.random.default_rng(seed); st = g.uniform(.0, .30); coat = g.random() < .45; w = g.uniform(.92, 1.1)
-    legs = [loft([(s * .09, s2 * st, .03, .05, .12), (s * .09, s2 * st - .02, .09, .05, .06), (s * .095, s2 * st * .55, .48, .062, .068), (s * .09, 0, .90, .085, .095)]) for s, s2 in ((-1, 1), (1, -1))]
-    hem = .52 if coat else .84
-    top = [loft([(0, 0, hem - .01, .02, .02), (0, 0, hem, .19 * w, .14 * w), (0, 0, 1.02, .165 * w, .12 * w), (0, .01, 1.26, .20 * w, .13 * w), (0, 0, 1.42, .19 * w, .11), (0, 0, 1.49, .07, .065)], 16)]
-    top += [loft([(s * .22 * w, 0, 1.42, .055, .06), (s * .255 * w, -s2 * .04, 1.16, .047, .05), (s * .25 * w, s2 * st * .5 + .05, .90, .036, .04)]) for s, s2 in ((-1, 1), (1, -1))]
-    e = np.linspace(-1, 1, 9); cap = np.sqrt(np.maximum(1 - e ** 2, .003))
-    skin = [loft([(0, 0, 1.46, .05, .05), (0, .005, 1.55, .05, .052)]), loft([(0, .012, 1.635 + .118 * a, .076 * b, .094 * b) for a, b in zip(e, cap)])]
-    cut = 3 if g.random() < .5 else 1                           # short or long hair
-    hair = [loft([(0, -.014, 1.655 + .115 * a, .085 * b, .100 * b) for a, b in zip(e[cut:], cap[cut:])])]
-    bag = []
+    """A dressed traveller facing +Y: legs and shoes, coat or jacket, arms, head, hair and sometimes luggage."""
+    g = np.random.default_rng(seed); st = g.uniform(.04, .30); coat = g.random() < .45; w = g.uniform(.90, 1.06); q = seed * 1.7
+    legs, shoes, arms, hands = [], [], [], []
+    for s, s2 in ((-1, 1), (1, -1)):
+        y = s2 * st; lift = .05 * (s2 < 0) * st / .3
+        legs.append(body([(s * .085, y - .02, .07 + lift, .052, .060), (s * .088, y * .86, .24 + lift, .056, .066), (s * .092, y * .48 + .025, .50, .062, .070), (s * .086, y * .20 + .01, .74, .076, .084), (s * .066, 0, .90, .080, .092), (s * .05, 0, .99, .05, .06)], 14, 4, .035, q))
+        shoes.append(body([(s * .087, y + .035, .004 + lift, .046, .125), (s * .087, y + .035, .035 + lift, .050, .130), (s * .087, y + .015, .075 + lift, .044, .095), (s * .086, y - .02, .115 + lift, .036, .048)], 14, 3))
+        el = -s2 * st * .22; ha = -s2 * st * .75 + .06
+        arms.append(body([(s * .135 * w, 0, 1.455, .012, .012), (s * .160 * w, 0, 1.440, .045, .048), (s * .190 * w, 0, 1.385, .060, .064), (s * .218 * w, el * .5, 1.24, .051, .056), (s * .238 * w, el, 1.09, .044, .049), (s * .240 * w, (el + ha) * .5 + .01, .96, .040, .043), (s * .236 * w, ha, .855, .035, .038), (s * .236 * w, ha, .850, .01, .01)], 12, 4, .04, q + s))
+        hands.append(body([(s * .236 * w, ha, .865, .020, .026), (s * .236 * w, ha + .01, .81, .024, .040), (s * .234 * w, ha + .02, .76, .017, .030), (s * .232 * w, ha + .02, .735, .004, .008)], 10, 3))
+    hem = g.uniform(.46, .60) if coat else .86; flare = .228 if coat else .186; deep = .205 if coat else .152
+    top = [body([(0, 0, hem + .02, .05, .04), (0, 0, hem, flare * w, deep * w), (0, 0, hem + .05, (flare - .004) * w, (deep - .004) * w), (0, 0, .90, .186 * w, .148 * w), (0, 0, 1.05, .166 * w, .122 * w), (0, .012, 1.20, .180 * w, .128 * w), (0, .012, 1.33, .190 * w, .126 * w), (0, .004, 1.405, .172 * w, .108), (0, 0, 1.450, .118 * w, .088), (0, 0, 1.480, .070, .070), (0, 0, 1.505, .062, .064), (0, 0, 1.50, .03, .03)], 24, 5, .022, q)] + arms
+    e = np.linspace(-1, 1, 15); cap = np.sqrt(np.maximum(1 - e ** 2, .002)); jaw = 1 - .20 * np.clip(-e, 0, 1) ** 1.5
+    skin = [loft([(0, 0, 1.44, .05, .05), (0, .004, 1.50, .049, .052), (0, .008, 1.57, .050, .055)], 14), loft([(0, .012 + .010 * max(-a, 0), 1.640 + .117 * a, .074 * b * k, .093 * b * k) for a, b, k in zip(e, cap, jaw)], 18)] + hands
+    long = g.random() < .5; k = 2 if long else 7                 # hair wraps the back and crown, leaving the face clear
+    hair = [loft([(0, -.016 - .010 * (1 - max(a, 0)), 1.652 + .118 * a, .081 * b, .091 * b) for a, b in zip(e[k:], cap[k:])], 18)]
+    if long:
+        hair.append(body([(0, -.055, 1.70, .070, .050), (0, -.070, 1.58, .072, .042), (0, -.075, 1.46, .066, .034), (0, -.072, 1.38, .040, .018)], 14, 4))
+    bag = list(shoes)
     if g.random() < .5:
-        bag = [box((.36, -.22, .36), (.36, .22, .56)), box((.36, -.22, .82), (.22, .03, .36))]
-    elif g.random() < .5:
-        bag = [box((0, -.20, 1.20), (.28, .16, .42))]
+        bag += [body([(.37, -.24, .055, .05, .03), (.37, -.24, .06, .165, .105), (.37, -.24, .10, .185, .120), (.37, -.24, .56, .185, .120), (.37, -.24, .60, .165, .100), (.37, -.24, .605, .05, .03)], 20, 3)]
+        bag += [box((x, -.30, .74), (.016, .016, .30)) for x in (.29, .45)] + [box((.37, -.30, .89), (.19, .024, .024))]
+    elif g.random() < .6:
+        bag += [body([(0, -.175, .98, .05, .03), (0, -.18, .99, .125, .070), (0, -.19, 1.10, .150, .090), (0, -.18, 1.32, .140, .080), (0, -.165, 1.41, .10, .05), (0, -.16, 1.42, .04, .02)], 18, 4)]
     return legs, top, skin, hair, bag
 
 
 def crowd_models(count=14):
     import bpy
-    pal = [(.03, .035, .05), (.20, .17, .13), (.42, .38, .31), (.55, .54, .50), (.10, .14, .20), (.30, .06, .05), (.05, .12, .11), (.62, .45, .18), (.012, .012, .014), (.18, .22, .26)]
+    pal = [(.03, .035, .05), (.20, .17, .13), (.42, .38, .31), (.55, .54, .50), (.10, .14, .20), (.26, .07, .055), (.05, .12, .11), (.48, .36, .19), (.012, .012, .014), (.18, .22, .26)]
     cloth = [principled(f'Cloth {i}', c, .85)[0] for i, c in enumerate(pal)]
     skins = [principled(f'Skin {i}', c, .5)[0] for i, c in enumerate(((.50, .31, .21), (.36, .20, .12), (.60, .40, .29), (.16, .085, .050)))]
     hairs = [principled(f'Hair {i}', c, .5)[0] for i, c in enumerate(((.010, .008, .007), (.05, .028, .015), (.22, .20, .18)))]
@@ -103,29 +124,31 @@ def walkways():
     return merge(deck), merge(glass), merge(top + [hang])
 
 
-def vines(count=130000):
-    """Leaves trailing over the terrace walls and the walkway edge."""
-    g = np.random.default_rng(90); a0 = arm_angle(R_HUB) + SECTOR / 2
-    i, k = g.integers(0, 6, count), g.integers(0, ARMS, count)
-    a = a0 + k * SECTOR + g.uniform(-1, 1, count) * (.36 - .022 * i)
-    long = 2.6 * np.clip(fbm(a * 900 + 50 * i, i * 40. + k * 9, 7, 3, 91) * 1.9 - .45, .02, 1)
-    drop = g.random(count) ** 1.4 * long
-    r = 50 + 9.5 * i - .10 - .35 * g.random(count) * np.minimum(drop + .3, 1)
-    p = np.stack([r * np.cos(a), r * np.sin(a), 1.3 + 2.5 * i + .12 - drop], -1)
-    n = np.stack([-np.cos(a), -np.sin(a), 0 * a + .5], -1) + g.normal(0, .5, (count, 3)); n /= np.linalg.norm(n, axis=1, keepdims=True)
-    u = np.cross(n, g.normal(size=(count, 3))); u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(n, u)
-    m = count                                                   # and down the end walls, which are taller
-    i, k, side = g.integers(0, 6, m), g.integers(0, ARMS, m), g.choice([-1, 1], m)
-    r = 50 + 9.5 * i + g.uniform(0, 9.4, m); a = a0 + k * SECTOR + side * (.36 - .022 * i)
-    long = (1.0 + 2.5 * i) * np.clip(fbm(r * 5 + 90 * i, k * 31. + side * 9, 6, 3, 92) * 2.0 - .42, .05, 1)
-    drop = g.random(m) ** 1.25 * long; out = .05 + .4 * g.random(m)
-    t = np.stack([-np.sin(a), np.cos(a), 0 * a], -1) * side[:, None]
-    p = np.concatenate([p, np.stack([r * np.cos(a), r * np.sin(a), 1.3 + 2.5 * i + .1 - drop], -1) + t * out[:, None]])
-    n2 = t + [0, 0, .5] + g.normal(0, .5, (m, 3)); n2 /= np.linalg.norm(n2, axis=1, keepdims=True)
-    u2 = np.cross(n2, g.normal(size=(m, 3))); u2 /= np.linalg.norm(u2, axis=1, keepdims=True)
-    u, w = np.concatenate([u, u2]), np.concatenate([w, np.cross(n2, u2)]); count += m
-    s = g.uniform(.07, .16, (count, 1))
-    return np.stack([p - u * s, p + w * s * .6, p + u * s, p - w * s * .6], 1).reshape(-1, 3), np.arange(4 * count).reshape(-1, 4)
+def vines():
+    """Trailing stems over the terrace fronts and down their end walls, each with leaves along it."""
+    g = np.random.default_rng(90); a0 = arm_angle(R_HUB) + SECTOR / 2; root, out, long = [], [], []
+    for k in range(ARMS):
+        for i in range(6):
+            half, top = .36 - .022 * i, 1.3 + 2.5 * i + .10
+            n = 330; a = a0 + k * SECTOR + g.uniform(-1, 1, n) * half; r = np.full(n, 49.93 + 9.5 * i)       # front edge
+            root.append(np.stack([r * np.cos(a), r * np.sin(a), np.full(n, top)], -1)); out.append(np.stack([-np.cos(a), -np.sin(a), 0 * a], -1))
+            long.append(2.5 * np.clip(fbm(a * 700 + 50 * i, i * 40. + k * 9, 9, 3, 91) * 2.3 - .62, .06, 1) * g.uniform(.55, 1, n))
+            for side in (-1, 1):
+                n = 250; a = a0 + k * SECTOR + side * half; r = 50 + 9.5 * i + 9.4 * g.random(n)                # end wall beside the aisle
+                p = np.stack([r * math.cos(a), r * math.sin(a), np.full(n, top)], -1); t = side * np.array([-math.sin(a), math.cos(a), 0])
+                root.append(p + t * .05); out.append(np.repeat(t[None], n, 0))
+                long.append((.9 + 2.5 * i) * np.clip(fbm(r * 5 + 90 * i, k * 31. + side * 9, 7, 3, 92) * 2.2 - .55, .05, 1) * g.uniform(.45, 1, n))
+    root, out, long = np.concatenate(root), np.concatenate(out), np.concatenate(long); n = len(root)
+    along = np.cross(out, [0, 0, 1.]); ph, sw = g.uniform(0, 6.28, n), g.uniform(.02, .09, n)
+    path = lambda i, s: root[i] - np.outer(s, [0, 0, 1]) + along[i] * (sw[i] * np.sin(s * 2.3 + ph[i]) * np.minimum(s, 1))[:, None] + out[i] * (.03 + .05 * np.sin(s * 3.1 + 2 * ph[i]) ** 2 + .05 * np.exp(-s * 5))[:, None]
+    m = np.maximum((long / .30).astype(int), 1); i = np.repeat(np.arange(n), m); u = np.arange(len(i)) - np.repeat(np.cumsum(m) - m, m)
+    s0, s1 = long[i] * u / m[i], long[i] * (u + 1) / m[i]; p, q, w = path(i, s0), path(i, s1), along[i] * .006
+    stems = np.stack([p - w, p + w, q + w, q - w], 1)
+    m = np.maximum((long * 21).astype(int), 4); i = np.repeat(np.arange(n), m); c = len(i); s = long[i] * g.random(c) ** .92; p = path(i, s)
+    d = along[i] * g.choice([-1, 1], c)[:, None] * g.uniform(.5, 1, c)[:, None] + out[i] * g.uniform(.1, .7, c)[:, None] + np.outer(g.uniform(-1.0, .1, c), [0, 0, 1]); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    f = np.cross(d, out[i] + g.normal(0, .35, (c, 3))); f /= np.linalg.norm(f, axis=1, keepdims=True); z = (g.uniform(.075, .15, c) * (1 - .35 * s / np.maximum(long[i], .1)))[:, None]
+    leaves = np.stack([p, p + d * z * .45 + f * z * .36, p + d * z, p + d * z * .45 - f * z * .36], 1)
+    v = np.concatenate([stems, leaves]).reshape(-1, 3); return v, np.arange(len(v)).reshape(-1, 4)
 
 
 def lanterns(count=760):

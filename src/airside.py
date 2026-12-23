@@ -82,13 +82,18 @@ def apron_look(mat):
 
 
 def floor_look(mat):
-    """Honed stone with a fine fleck, polished enough to mirror the fall."""
+    """Large honed limestone slabs with hairline joints, polished enough to mirror the fall."""
     from landform import _nodes
     t, N, L, geo, noise, ramp, mix, maths = _nodes(mat); b = t.nodes['Principled BSDF']
-    big = ramp(noise(.16, 6), (.3, (.44, .41, .36)), (.7, (.60, .565, .50)))
-    fleck = ramp(noise(9, 3), (.38, (.72, .70, .66)), (.60, (1.05, 1.04, 1.02)))
-    L(mix(1.0, big, fleck, 'MULTIPLY'), b.inputs['Base Color'])
-    L(ramp(noise(.5, 4), (.3, (.10, .10, .10)), (.7, (.24, .24, .24))), b.inputs['Roughness'])
+    br = N('ShaderNodeTexBrick'); br.offset = .5; br.inputs['Scale'].default_value = 1
+    br.inputs['Brick Width'].default_value, br.inputs['Row Height'].default_value = 2.4, 1.2
+    br.inputs['Mortar Size'].default_value = .007; br.inputs['Mortar Smooth'].default_value = .4
+    for k, c in (('Color1', (.575, .54, .475)), ('Color2', (.50, .468, .408)), ('Mortar', (.20, .185, .16))):
+        br.inputs[k].default_value = (*c, 1)
+    L(geo.outputs['Position'], br.inputs['Vector'])
+    vein = ramp(noise(.9, 9), (.30, (.90, .895, .88)), (.70, (1.05, 1.045, 1.03)))
+    L(mix(1.0, br.outputs[0], vein, 'MULTIPLY'), b.inputs['Base Color'])
+    L(ramp(noise(.35, 4), (.3, (.07, .07, .07)), (.7, (.17, .17, .17))), b.inputs['Roughness'])
 
 
 def build():
