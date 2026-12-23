@@ -2,7 +2,7 @@
 
 Usage: python build.py jobs WORKDIR SHOT [SCALE] [T0 T1]        queue a shot's key frames for server.py
        python build.py make WORKDIR SHOT OUT.mp4 [SCALE] [T0 T1] build every frame between them and encode
-SCALE shrinks everything for tests; SPARSE=3 in the environment uses every third key, for a rough cut. Keys lie every shot['every'] frames, two extra on each side for the blend.
+SCALE shrinks everything for tests; SPARSE=3 in the environment uses every third key, for a rough cut. Keys lie every shot['every'] frames, with extra ones on each side for the blend.
 """
 import json, math, os, subprocess, sys, time
 import numpy as np
@@ -17,8 +17,15 @@ WIDER = 1.03                                                      # keys see a l
 def key_size(scale): return 2 * round(shots.W * scale * WIDER / 2), 2 * round(shots.H * scale * WIDER / 2)
 
 
+def step(shot, f):
+    """Frames between keys around frame f. 'dense' marks a stretch that changes too fast to carry pixels far."""
+    t0, t1, n = shot.get('dense', (0, 0, 1)); return n if t0 * FPS <= f < t1 * FPS else shot['every']
+
+
 def key_times(shot, a, b):
-    n = shot['every']; return [k * n for k in range(math.floor(a / n) - 1, math.ceil((b - 1) / n) + 2)]
+    out = set()
+    for f in range(a, b): n = step(shot, f); k = f // n; out |= {(k + i) * n for i in ((-1, 0, 1, 2) if f % n else (-1, 0, 1))}
+    return sorted(out)
 
 
 def spot(work, shot, f, scale, tag=''): return f"{work}/keys/{shot['name']}{tag}_{scale:g}_{f + 100:04d}"
@@ -67,7 +74,11 @@ def load(path, W, H):
     ids = np.rint(np.nan_to_num(idx)).astype(np.int32); ids[z > 1e6] = 0; cam = pack(m, m['w'], m['h']); soft = np.empty_like(z); rough(z, soft); jj, ii = np.nonzero(ids)
     u = (2 * (ii + .5) / m['w'] - 1) * m['tan']; v = (1 - 2 * (jj + .5) / m['h']) * m['tan'] * m['h'] / m['w']
     pos = np.array(m['loc']) + np.stack([u, v, -np.ones_like(u)], -1) @ np.array(m['rot']).T * z[jj, ii][:, None].astype(float)
-    return dict(soft=soft, rgb=squeeze(np.stack([pick('Combined.' + k) for k in 'RGB'], -1)), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
+    x = np.stack([pick('Combined.' + k) for k in 'RGB'], -1).astype(np.float32)
+    for j, i in np.argwhere(~np.isfinite(x).all(-1))[:20000]:         # not a number: take the pixels around it
+        q = x[max(j - 2, 0):j + 3, max(i - 2, 0):i + 3].reshape(-1, 3); q = q[np.isfinite(q).all(1)]; x[j, i] = np.median(q, 0) if len(q) else 0
+    x *= np.minimum(1, 60 / np.maximum(x.max(-1, keepdims=True), 60))    # the sun on water is beyond any screen
+    return dict(soft=soft, rgb=squeeze(x), z=z, cam=cam, t=m['t'], ij=(jj, ii), pos=pos, ids=ids[jj, ii])
 
 
 class Shot:
@@ -111,7 +122,7 @@ class Shot:
         import motion
         from blur import SHUTTER, camera_speed
         from warp import weights, pack, project
-        n = self.shot['every']; b = math.floor(f / n); p = f / n - b; t = f / FPS; cam = pack(shots.view(self.shot, t), self.W, self.H); use = []
+        n = step(self.shot, f); b = math.floor(f / n); p = f / n - b; t = f / FPS; cam = pack(shots.view(self.shot, t), self.W, self.H); use = []
         for i, w in enumerate(weights(p)):
             k = self.key((b + i - 1) * n)
             if k is not None and w > 1e-3: use.append((k, w, i in (1, 2) if p > 1e-6 else i == 1))
@@ -155,7 +166,7 @@ def grading(shot, t):
     if 'dawn' in shot:                                            # opens in half light, then the sun comes up
         stops, secs = shot['dawn']; e = min(max(t / secs, 0), 1); g = (g[0] - stops * (1 - e * e * (3 - 2 * e)), *g[1:])
     if 'grade_in' in shot:
-        e = min(max((q - .55) / .3, 0), 1); e = e * e * (3 - 2 * e); return (g[0] + (shot['grade_in'][0] - g[0]) * e, g[1], g[2]), e, shot['grade_in'][2]
+        e = min(max((q - .36) / .3, 0), 1); e = e * e * (3 - 2 * e); return (g[0] + (shot['grade_in'][0] - g[0]) * e, g[1], g[2]), e, shot['grade_in'][2]
     return g, 0., None
 
 

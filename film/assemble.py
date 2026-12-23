@@ -20,7 +20,7 @@ CARDS = [                                                          # shot, from,
     ('hall', 1.0, 5.6, 'fact', ('The same water falls through the hall', '57 m, through an opening 34 m wide')),
     ('concourse', .5, 4.0, 'fact', ('A stream runs down every arm', 'Six garden arms lead to the gates')),
     ('night', 3.4, 7.2, 'fact', ('180 arches light the dam', 'after dark')),
-    ('dusk', 3.2, 8.0, 'title', ('CLOUDWATER', '云水', 'A design concept, modelled and rendered in 3D')),
+    ('dusk', 3.2, 8.0, 'end', ('CLOUDWATER', '云水', 'A design concept, modelled and rendered in 3D')),
 ]
 
 
@@ -39,13 +39,14 @@ def spaced(d, xy, text, f, gap, fill, centre=False):
 def card(kind, lines, W, H):
     """White lettering with a soft shadow, as premultiplied colour and coverage."""
     u = W / 2560; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im)
-    if kind == 'title':
-        spaced(d, (W / 2, H * .43), lines[1], font('han', round(104 * u)), 44 * u, 235, True); spaced(d, (W / 2, H * .555), lines[0], font('cap', round(112 * u)), 50 * u, 255, True)
-        spaced(d, (W / 2, H * .635), lines[2], font('sub', round(42 * u)), 3 * u, 240, True)
+    if kind in ('title', 'end'):                                      # the last one stands above the Halo, against the peaks
+        a, b, c, k = (.43, .555, .635, 1.) if kind == 'title' else (.105, .195, .25, .78); u *= k
+        spaced(d, (W / 2, H * a), lines[1], font('han', round(104 * u)), 44 * u, 235, True); spaced(d, (W / 2, H * b), lines[0], font('cap', round(112 * u)), 50 * u, 255, True)
+        spaced(d, (W / 2, H * c), lines[2], font('fact', round(42 * u)), 3 * u, 250, True)
     else:
-        x, y = 128 * u, H - 164 * u; d.rectangle([x, y - 46 * u, x + 3 * u, y + 74 * u], fill=235); spaced(d, (x + 30 * u, y), lines[0], font('fact', round(54 * u)), 1.2 * u, 255); spaced(d, (x + 30 * u, y + 66 * u), lines[1], font('sub', round(38 * u)), .8 * u, 240)
+        x, y = 128 * u, H - 164 * u; d.rectangle([x, y - 46 * u, x + 3 * u, y + 74 * u], fill=235); spaced(d, (x + 30 * u, y), lines[0], font('fact', round(54 * u)), 1.2 * u, 255); spaced(d, (x + 30 * u, y + 66 * u), lines[1], font('fact', round(38 * u)), .8 * u, 245)
     a = np.asarray(im, np.float32) / 255; s = np.asarray(im.filter(ImageFilter.GaussianBlur(26 * u)), np.float32) / 255 * 1.5 + np.asarray(im.filter(ImageFilter.GaussianBlur(5 * u)), np.float32) / 255 * .55
-    return a, np.clip(s, 0, .62 if kind == 'title' else .55)
+    return a, np.clip(s, 0, {'title': .66, 'end': .7}.get(kind, .58))
 
 
 def ease(x): x = min(max(x, 0.), 1.); return x * x * (3 - 2 * x)
@@ -80,7 +81,7 @@ def main(work, out, W=2560, crf=18):
             x = y if x is None else x + (y - x) * ease((f - a + 1) / (before + 1))
         for a, b, ink, shade in cards:
             o = ease((f - a) / (.8 * FPS)) * ease((b - f) / (.7 * FPS))
-            if o > 0: x = x * (1 - shade * o * .75)[..., None]; x += (250 - x) * (ink * o)[..., None]
+            if o > 0: x = x * (1 - shade * o * .85)[..., None]; x += (250 - x) * (ink * o)[..., None]
         x = x * ease((f + 1) / (IN * FPS)) * ease((total - f) / (OUT * FPS)); enc.stdin.write((x + .5).clip(0, 255).astype(np.uint8).tobytes())
     enc.stdin.close(); enc.wait(); print(f'{total / FPS:.1f}s, {len(names)} shots, {os.path.getsize(out) / 1e6:.1f} MB')
 
