@@ -120,7 +120,7 @@ def planting(spots):
     add_mesh('Terrace ferns', *fern, leaf_material('Terrace fern', (.045, .11, .020), (.11, .20, .035)), False)
     add_mesh('Terrace azaleas', *petals, principled('Terrace azalea', (.62, .07, .17), .6)[0], False)
     add_mesh('Wall washers', *washers(), principled('Washer', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=30.0)[0], False)
-    add_mesh('Terrace uplights', *uplights(spots[::3] - [0, 0, .42], (0,)), principled('Terrace uplight', (1, .85, .65), .5, Emission_Color=(1, .80, .52, 1), Emission_Strength=260.0)[0], False)
+    add_mesh('Terrace uplights', *uplights(spots[::2] - [0, 0, .42], (0,)), principled('Terrace uplight', (1, .85, .65), .5, Emission_Color=(1, .84, .58, 1), Emission_Strength=1100.0)[0], False)
 
 
 def undergrowth():

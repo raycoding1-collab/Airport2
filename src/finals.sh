@@ -15,7 +15,7 @@ one() {  # view samples exposure mist look [dusk]
   done
   python "$S/mist.py" "$W/r_$1" "$O/$1.png" "$sky" "$W" $3 $4 "$5" 2>&1 | grep -E "$1:|Error|Traceback" && echo "$P" > "$W/r_$1.passes"
 }
-one hall      28 1.45 .8 "Medium High Contrast"
+one hall      28 1.2  .8 "Medium High Contrast"
 one night     24 1.9  .5 "Medium High Contrast" dusk
 one sunward   24 -.75 .55 "High Contrast"
 one gates     24 0    .8 "High Contrast"
