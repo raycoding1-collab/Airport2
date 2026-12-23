@@ -13,7 +13,7 @@ from mathutils import Vector
 from landform import R_RING, W_RING, warped
 from preview import VIEWS
 
-LEAVES = ('Vines', 'Arm ferns', 'Terrace ferns', 'Arm hanging plants', 'Arm azaleas', 'Terrace azaleas')
+LEAVES = ('Vines', 'Roof garden', 'Roof flowers')
 
 
 def read(coll, name, shape, kind=np.float32):

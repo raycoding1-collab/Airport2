@@ -101,7 +101,8 @@ def crowd_spots():
         r = g.uniform(R_HUB + 20, R_TIP - 40, 60); out.append(np.c_[place(r, -(arm_half(r) + g.uniform(-6, 6, 60)), k), np.full(60, .3)])
     a = g.uniform(0, 2 * math.pi, 170); r = g.uniform(27.4, 31.0, 170); out.append(np.stack([r * np.cos(a), r * np.sin(a), np.full(170, 16.15)], -1))
     a = g.uniform(0, 2 * math.pi, 260); r = g.choice([77.2, 103.2], 260) + g.normal(0, .8, 260); out.append(np.stack([r * np.cos(a), r * np.sin(a), np.full(260, 208.1)], -1))
-    p = np.concatenate(out); return p, g.integers(0, 14, len(p)), g.uniform(.92, 1.07, len(p)), g.uniform(0, 2 * math.pi, len(p))
+    p = np.concatenate(out); p[[547, 1382], :2] -= [2.6, 5.4]                       # clear of the hall camera's lower edge
+    return p, g.integers(0, 14, len(p)), g.uniform(.92, 1.07, len(p)), g.uniform(0, 2 * math.pi, len(p))
 
 
 def walkways():

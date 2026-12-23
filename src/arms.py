@@ -65,54 +65,41 @@ def build_parts():
     return stone, water, moss, light, wood, legs, np.array(trees)
 
 
-def hanging(count=170000):
-    """Leaves over the inner edge of both balconies."""
-    g = np.random.default_rng(143); k = g.integers(0, ARMS, count); s = g.choice([-1, 1], count); level = g.integers(0, 2, count)
-    r = g.uniform(R_HUB - 6, R_TIP - 90, count); h = arm_half(r) - 9 - 26
-    keep = h > 2; k, s, level, r, h = k[keep], s[keep], level[keep], r[keep], h[keep]; n = len(r)
-    long = 2.9 * np.clip(fbm(r * 7 + 300 * k, 40. * s + 90 * level, 9, 3, 144) * 2.1 - .62, .03, 1)
-    drop = g.random(n) ** 1.3 * long; d = s * (h - .10 - .45 * g.random(n) * np.minimum(drop + .3, 1))
-    p = np.zeros((n, 3))
-    for j in range(ARMS):
-        m = k == j; p[m, :2] = place(r[m], d[m], j)
-    p[:, 2] = FLOOR - .3 + np.where(level, 11.3, 6.1) + .12 - drop
-    f = g.normal(0, .6, (n, 3)) + [0, 0, .5]; f /= np.linalg.norm(f, axis=1, keepdims=True)
-    u = np.cross(f, g.normal(size=(n, 3))); u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(f, u); z = g.uniform(.09, .19, (n, 1))
-    return np.stack([p - u * z, p + w * z * .6, p + u * z, p - w * z * .6], 1).reshape(-1, 3), np.arange(4 * n).reshape(-1, 4)
+def hanging(gap=.075):
+    """Planters along the inner edge of both balconies: where strands hang, how long each is, and where the bushes stand."""
+    g = np.random.default_rng(143); at, long, bush = [], [], []
+    for k in range(ARMS):
+        for s in (-1, 1):
+            for level in (0, 1):
+                r = np.arange(R_HUB - 6, R_TIP - 90, gap); r = r + g.uniform(-.1, .1, len(r)); h = arm_half(r) - 9 - 26; r, h = r[h > 2], h[h > 2]
+                l = 3.4 * np.clip(fbm(r * 5 + 300 * k, 40. * s + 90 * level, 9, 3, 144) * 2.3 - .68, .09, 1) * g.uniform(.35, 1, len(r)) ** .7; m = l > .2; z = FLOOR - .3 + (11.3 if level else 6.1)
+                at.append(np.c_[place(r[m], s * (h[m] - .12 - .10 * g.random(m.sum())), k), np.full(m.sum(), z + .10)]); long.append(l[m])
+                b = slice(None, None, 6); bush.append(np.c_[place(r[b], s * (h[b] + .22), k), np.full(len(r[b]), z + .02)])
+    return np.concatenate(at), np.concatenate(long), np.concatenate(bush)
 
 
-def undergrowth(per=300, blades=26):
-    """Ferns and azaleas filling the islands: each clump is a rosette of arching leaves."""
+def undergrowth(per=300):
+    """Where the islands are planted."""
     g = np.random.default_rng(147); at = []
     for k in range(ARMS):
         for n, (a, b) in enumerate(bays()):
             side = 1 if (n + k) % 2 else -1; t = g.random(per); r = a + 3 + (b - a - 6) * t; m = 5.6 * np.sin(math.pi * t) ** .8; u = g.uniform(.05, .95, per)
             z = SEAT - .1 + np.sin(math.pi * t) * np.sin(math.pi * u) ** .7
             at.append(np.c_[place(r, stream(r, k) + side * (HALF + KERB + m * u), k), z][m > .8])
-    return rosettes(np.concatenate(at), blades)
+    return np.concatenate(at)
 
 
-def rosettes(c, blades=26, seed=147):
-    """Fern clumps at the given points, with azaleas in patches."""
-    g = np.random.default_rng(seed); n = len(c); size = g.uniform(.55, 1.25, n); bloom = fbm(c[:, 0] + 500, c[:, 1] + 500, 9, 3, 148) > .56
-    i = np.repeat(np.arange(n), blades); q = len(i); a = g.uniform(0, 2 * math.pi, q); e = np.radians(g.uniform(22, 78, q)); s = size[i] * g.uniform(.45, .85, q)
-    out = np.stack([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)], -1); tan = np.stack([-np.sin(a), np.cos(a), 0 * a], -1)
-    w = (s * g.uniform(.07, .13, q))[:, None]; s = s[:, None]; p = c[i]; mid = p + out * s * .55 + [0, 0, .06]; tip = p + out * s - [0, 0, 1] * (s * .22)
-    leaves = np.stack([p, mid + tan * w, tip, mid - tan * w], 1)
-    j = np.repeat(np.flatnonzero(bloom), 16); a = g.uniform(0, 2 * math.pi, len(j)); rad = size[j] * g.uniform(.1, .5, len(j)); f = g.normal(0, .5, (len(j), 3)) + [0, 0, 1]
-    f /= np.linalg.norm(f, axis=1, keepdims=True); x = np.cross(f, [1, 0, 0]); x /= np.linalg.norm(x, axis=1, keepdims=True); y = np.cross(f, x); h = g.uniform(.05, .10, (len(j), 1))
-    o = c[j] + np.stack([np.cos(a) * rad, np.sin(a) * rad, size[j] * .62 - rad * .35], -1)
-    petals = np.stack([o - x * h, o - y * h, o + x * h, o + y * h], 1)
-    return [(v.reshape(-1, 3), np.arange(len(v) * 4).reshape(-1, 4)) for v in (leaves, petals)]
+def lamps(trees, turns=(0, 2.6)):
+    """Where the garden lamps stand: beside the foot of each tree."""
+    return np.array([(x + 1.5 * math.cos(i * 2.4 + q), y + 1.5 * math.sin(i * 2.4 + q), z + .62) for i, (x, y, z) in enumerate(trees) for q in turns])
 
 
 def uplights(trees, turns=(0, 2.6)):
     """Small lamps in the moss at the foot of each tree."""
     a = np.linspace(0, 2 * math.pi, 13); parts = []
-    for i, (x, y, z) in enumerate(trees):
-        for b in (i * 2.4 + q for q in turns):
-            c = np.array([x + 1.5 * math.cos(b), y + 1.5 * math.sin(b)]); d = lambda e: c + e * np.stack([np.cos(a), np.sin(a)], -1)
-            parts.append(ribbon(d(.02), d(.24), z + .62))
+    for x, y, z in lamps(trees, turns):
+        d = lambda e: np.array([x, y]) + e * np.stack([np.cos(a), np.sin(a)], -1)
+        parts.append(ribbon(d(.02), d(.24), z))
     return merge(parts)
 
 
@@ -139,14 +126,12 @@ def clear_people():
 
 def build():
     import bpy
+    from plants import bed, hang
     stone, water, moss, light, wood, legs, trees = build_parts(); mat = bpy.data.materials
     add_mesh('Arm garden stone', *merge(stone), mat['Terrace stone'], False); add_mesh('Arm streams', *merge(water), mat['Pool'], False)
     add_mesh('Arm garden moss', *merge(moss), mat['Moss']); add_mesh('Arm garden lights', *merge(light), mat['Warm light'], False)
     add_mesh('Arm benches', *merge(wood), principled('Timber', (.36, .20, .10), .45)[0], False); add_mesh('Bench legs', *merge(legs), mat['Mullion'], False)
-    add_mesh('Arm hanging plants', *hanging(), mat['Vine'], False); garden(trees, 'Arm trees', .26, .52)
-    from nature import leaf_material
-    fern, petals = undergrowth(); add_mesh('Arm ferns', *fern, leaf_material('Fern', (.045, .11, .020), (.11, .20, .035)), False)
-    add_mesh('Arm azaleas', *petals, principled('Azalea', (.62, .07, .17), .6)[0], False)
+    at, long, bush = hanging(); hang('Arm hanging plants', at, long, 143); bed('Balcony planters', bush, 144, None, .62); garden(trees, 'Arm trees', .26, .52); bed('Arm beds', undergrowth(), 147, lamps(trees))
     add_mesh('Tree uplights', *uplights(trees), principled('Tree uplight', (1, .85, .65), .5, Emission_Color=(1, .80, .52, 1), Emission_Strength=230.0)[0], False)
     return len(trees), clear_people()
 

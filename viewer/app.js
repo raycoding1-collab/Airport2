@@ -68,6 +68,7 @@ vec3 lit(vec3 c, vec3 n){
   room = 1.; r = min(r, 60.); n = vec3(n.xy*.2, n.z);
 #endif
 #ifdef SHELL
+  if (n.z > 0.) return vec3(.70,.69,.65) * (ambient(n) + sunCol() * S * max(dot(n, sun), 0.));     // the pearl top, seen from outside
   room = 1.; r = min(r, 190.); n.z = mix(n.z, .35, smoothstep(180., 240., length(P.xy)));
 #endif
   vec3 warm = vec3(1.05,.66,.36) * (.20 + .75*exp(-r/120.)) * (.62 + .38*n.z + .25*max(dot(n.xy, -P.xy)/max(r,1.), 0.)) * mix(.62, 1., night);

@@ -67,22 +67,32 @@ def leaf_material(name, dark, light):
     return m
 
 
-def species(leaves=22000):
+def folded(v, f):
+    """Turn flat diamond leaves into pointed, folded ones."""
+    a, b, c, d = (v[f[:, i]] for i in range(4)); u, w = c - a, (b - d) / 2; n = np.cross(u, w); n *= .16 / (np.linalg.norm(u, axis=1, keepdims=True) + 1e-9)
+    m = a + u * .5 - n; pts = np.stack([a, a + u * .28 + w * .95, a + u * .66 + w * .74, c - n * .8, a + u * .66 - w * .74, a + u * .28 - w * .95, m], 1); k = np.arange(len(f))[:, None] * 7
+    return pts.reshape(-1, 3), np.concatenate([k + q for q in ([0, 6, 2, 1], [6, 4, 3, 2], [0, 5, 4, 6])])
+
+
+def species(leaves=22000, group='Trees', fine=False):
     """Tree models, kept in a hidden collection for instancing."""
     import bpy
     from landform import principled
     bark = principled('Bark', (.10, .075, .05), .95)[0]
     kinds = (('Camphor', (.018, .045, .010), (.060, .105, .020), 14, 6.2, 0), ('Banyan', (.022, .055, .012), (.085, .120, .022), 12, 7.4, 0),
              ('Fir', (.010, .030, .012), (.028, .060, .020), 17, 3.9, .85), ('Ginkgo', (.10, .10, .012), (.30, .19, .015), 13, 4.6, .3))
-    col = bpy.data.collections.new('Trees'); bpy.context.scene.collection.children.link(col)
+    col = bpy.data.collections.new(group); bpy.context.scene.collection.children.link(col)
     for i, (name, dark, light, tall, wide, conic) in enumerate(kinds):
         v, f, nw = tree(40 + i, leaves, tall, wide, 31.5 / math.sqrt(leaves), conic)
+        if fine:
+            lv, lf = folded(v, f[nw:]); f = np.concatenate([f[:nw], lf + len(v)]); v = np.concatenate([v, lv])
         ob = add_mesh(f'{i} {name}', v, f, bark, False)
-        ob.data.materials.append(leaf_material(name, dark, light))
+        lift = 1.7 if fine else 1                               # indoor leaves are younger and brighter
+        ob.data.materials.append(leaf_material(name, *(tuple(lift * c for c in q) for q in (dark, light))))
         mi = np.zeros(len(ob.data.polygons), np.int32); mi[nw:] = 1
         ob.data.polygons.foreach_set('material_index', mi)
         bpy.context.scene.collection.objects.unlink(ob); col.objects.link(ob)
-    bpy.context.view_layer.layer_collection.children['Trees'].exclude = True
+    bpy.context.view_layer.layer_collection.children[group].exclude = True
     return col
 
 

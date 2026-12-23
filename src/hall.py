@@ -99,28 +99,22 @@ def spray():
     return tubes(p, p - np.c_[0 * a, 0 * a, rng.uniform(.15, 1.3, n)], rng.uniform(.012, .04, n), 4)
 
 
-def garden(spots, name='Terrace trees', small=.28, big=.68):
-    """Terrace planting, using the forest's tree models at a smaller size."""
+def garden(spots, name='Terrace trees', small=.28, big=.68, fine=True):
+    """Garden trees: the forest's species at a smaller size, with finer leaves where people walk beneath them."""
     import bpy
+    from nature import instance, species
+    group = 'Garden trees' if fine else 'Trees'; col = bpy.data.collections.get(group) or species(46000, group, True)
     rng = np.random.default_rng(12); n = len(spots)
-    me = bpy.data.meshes.new(name); me.vertices.add(n); me.vertices.foreach_set('co', spots.astype(np.float32).ravel())
-    vals = (('kind', 'INT', rng.choice([0, 1, 1, 0, 3], n).astype(np.int32)), ('size', 'FLOAT', rng.uniform(small, big, n).astype(np.float32)),
-            ('turn', 'FLOAT', rng.uniform(0, 6.28, n).astype(np.float32)))
-    for a, t, v in vals:
-        me.attributes.new(a, t, 'POINT').data.foreach_set('value', v)
-    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
-    ob.modifiers.new('Instances', 'NODES').node_group = bpy.data.node_groups['Forest']
+    instance(name, spots, rng.choice([0, 1, 1, 0, 3], n), rng.uniform(small, big, n), rng.uniform(0, 6.28, n), col)
 
 
 def planting(spots):
     """Ferns, azaleas and lights for the terraces."""
-    from arms import rosettes, uplights
-    from nature import leaf_material
-    fern, petals = rosettes(undergrowth(), 24, 15)
-    add_mesh('Terrace ferns', *fern, leaf_material('Terrace fern', (.045, .11, .020), (.11, .20, .035)), False)
-    add_mesh('Terrace azaleas', *petals, principled('Terrace azalea', (.62, .07, .17), .6)[0], False)
+    from arms import lamps, uplights
+    from plants import bed
+    low = spots[::2] - [0, 0, .42]; bed('Terrace beds', undergrowth(), 15, lamps(low, (0,)))
     add_mesh('Wall washers', *washers(), principled('Washer', (1, .8, .6), .5, Emission_Color=(1, .74, .46, 1), Emission_Strength=30.0)[0], False)
-    add_mesh('Terrace uplights', *uplights(spots[::2] - [0, 0, .42], (0,)), principled('Terrace uplight', (1, .85, .65), .5, Emission_Color=(1, .84, .58, 1), Emission_Strength=1100.0)[0], False)
+    add_mesh('Terrace uplights', *uplights(low, (0,)), principled('Terrace uplight', (1, .85, .65), .5, Emission_Color=(1, .84, .58, 1), Emission_Strength=1100.0)[0], False)
 
 
 def undergrowth():

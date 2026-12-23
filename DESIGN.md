@@ -25,7 +25,8 @@ roof, passes the oculus and falls through the hall to a pool.
 **3. People.** Trains cross the gorge on a viaduct and enter through a stone portal in the dam,
 bound for a station below the hall. Passengers rise beside the waterfall, pass between forest terraces and take one
 of six curved arms to the gate. A stream from the hall runs down the middle of every arm, between tree
-islands, in a stone channel that doubles as a bench. Glazed bridges slide out from the arms to the
+islands planted with ferns, hostas and azaleas, in a stone channel that doubles as a bench. Planters
+trail from both balconies. Glazed bridges slide out from the arms to the
 front left door of each aircraft. A promenade follows the lake's outer shore.
 
 **One pattern.** The roof tiles and the roof beams use the same golden-angle points, the spacing of

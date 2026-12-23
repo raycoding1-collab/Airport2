@@ -80,10 +80,15 @@ prof = lambda r: RING_Z + ring_profile((r - R_RING + W_RING / 2) / W_RING); a0 =
 put('Runway', 'solid', sweep(a0, R_OUT, prof, 12, 900), (.060, .062, .067))
 for r0, w in ((a0 + 4, 1.6), (a0 + 48, 1.6), (a0 + 92, 1.6), (R_OUT - 5, 1.6)):
     put('Line', 'solid', sweep(r0, r0 + w, lambda q: prof(q) + .25, 2, 720), (.80, .80, .76))
-put('Crest', 'solid', sweep(R_OUT - .8, R_OUT + 3.4, lambda r: r * 0 + CREST + 1.1, 2, 720), (.66, .65, .62))
+from airside import ribbon
+an = np.linspace(0, 2 * math.pi, 1081); c = lambda r: np.stack([r * np.cos(an), r * np.sin(an)], -1)
+put('Crest', 'solid', ribbon(c(R_OUT - .8), c(R_OUT + 3.4), CREST + 1.1, CREST - 1.4), (.66, .65, .62), smooth_n=False)
 for w, h in ((0, 1),):
     fv, fuv, foam, ouv = dam.falls(12, 16, 1); put('Dam falls', 'fall', fv, (.9, .95, .97), fuv)
     put('Foam', 'foam', foam, (.86, .90, .92), ouv)
+put('Buttress caps', 'solid', dam.caps(), (.27, .26, .23), smooth_n=False); put('Arch surrounds', 'solid', dam.surrounds(12), (.47, .44, .38), smooth_n=False)
+put('Arch lights', 'glow', dam.arch_lights(8), (1, .60, .28))
+stone, dark, rings = dam.portal(n=20); put('Portal', 'solid', stone, (.47, .44, .38), smooth_n=False); put('Portal depth', 'solid', dark, (.012, .012, .014)); put('Portal lights', 'glow', rings, (1, .60, .28))
 deck, piers, body, glass = dam.bridge()
 put('Viaduct', 'solid', deck, (.62, .61, .58), smooth_n=False); put('Piers', 'solid', piers, (.62, .61, .58)); put('Train', 'gloss', body, (.85, .86, .87)); put('Train glass', 'gloss', glass, (.01, .015, .02))
 
@@ -106,12 +111,12 @@ pal = {'Deck': ('solid', (.52, .49, .43)), 'Floors': ('solid', (.52, .49, .43)),
 for k, (mat, c) in pal.items():
     for v, f, uv in made[k]:
         put(k, mat, (v + ([0, 0, .15] if k == 'Guide lines' else 0), f), c, smooth_n=False)
-sh = terminal.shell(4.0); put('Roof shell', 'solid', sh, (.50, .47, .41))
+sh, eave, frame = terminal.shell(4.0); put('Roof shell', 'solid', sh, (.50, .47, .41)); put('Roof eaves', 'solid', eave, (.62, .59, .52)); put('Skylight curbs', 'solid', frame, (.62, .59, .52), smooth_n=False)
 sv, kind = terminal.scales(); solid = {0: ('gloss', (.80, .79, .75)), 1: ('gloss', (.016, .036, .085)), 2: ('glass', (.6, .8, .8)), 3: ('solid', (.045, .095, .020))}
 for k, (mat, c) in solid.items():
     p = sv[kind == k].reshape(-1, 3); put(f'Scales {k}', mat, (p, np.arange(len(p)).reshape(-1, 6)), c, smooth_n=False)
 v, uv = halo.veil(200, 40, 1); put('Veil', 'fall', v, (.9, .95, .97), uv); v, uv = halo.funnel_film(160, 16); put('Funnel', 'fall', v, (.9, .95, .97), uv)
-put('Cables', 'solid', halo.cables(), (.70, .72, .74)); put('Masts', 'gloss', halo.masts(), (.80, .79, .75))
+put('Cables', 'solid', halo.cables(), (.70, .72, .74)); put('Masts', 'gloss', halo.masts(), (.80, .79, .75)); put('Mast plinths', 'gloss', halo.plinths(), (.66, .64, .58))
 Z = halo.Z_TOP; L = halo.lathe
 put('Halo', 'gloss', L([(74.6, Z + 9), (74.6, Z + 4), (74.2, Z + 1.4), (77, Z - 1.6), (84, Z - 3.4), (92, Z - 2.6), (100, Z + .6), (105.4, Z + 4.4)], 200), (.80, .79, .75))
 put('Halo windows', 'glow', L([(105.4, Z + 4.4), (105.9, Z + 6.5), (105.4, Z + 8.6)], 200), (.95, .75, .5)); put('Halo light', 'glow', L([(85, Z - 3.6), (87, Z - 3.5)], 200), (1, .62, .30))

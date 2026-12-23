@@ -51,7 +51,7 @@ def build():
     deck, edge, lamps, trees, folk = build_parts(); mat = bpy.data.materials; g = np.random.default_rng(161); n = len(folk)
     add_mesh('Promenade', *deck, principled('Promenade stone', (.50, .46, .39), .6)[0], False); add_mesh('Promenade edge', *edge, mat['Crest'] if 'Crest' in mat else mat['Terrace stone'], False)
     add_mesh('Promenade lamps', *lamps, principled('Promenade lamp', (1, .8, .55), .5, Emission_Color=(1, .66, .34, 1), Emission_Strength=26.0)[0], False)
-    garden(trees, 'Promenade trees', .34, .62); instance('Promenade people', folk, g.integers(0, 14, n), g.uniform(.92, 1.07, n), g.uniform(0, 6.28, n), bpy.data.collections['People'])
+    garden(trees, 'Promenade trees', .34, .62, False); instance('Promenade people', folk, g.integers(0, 14, n), g.uniform(.92, 1.07, n), g.uniform(0, 6.28, n), bpy.data.collections['People'])
     return len(trees), n
 
 
