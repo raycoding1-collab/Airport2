@@ -22,13 +22,15 @@ the twisted cables beneath it. Its shape is that of a cooling tower without wall
 that together make a curved, narrow-waisted surface. The water lands on the glass funnel in the
 roof, passes the oculus and falls through the hall to a pool.
 
-**3. People.** Trains cross the gorge on a viaduct and enter through the dam, bound for a station
-below the hall. Passengers rise beside the waterfall, pass between forest terraces and take one
+**3. People.** Trains cross the gorge on a viaduct and enter through a stone portal in the dam,
+bound for a station below the hall. Passengers rise beside the waterfall, pass between forest terraces and take one
 of six curved arms to the gate. A stream from the hall runs down the middle of every arm, between tree
-islands, in a stone channel that doubles as a bench. A promenade follows the lake's outer shore.
+islands, in a stone channel that doubles as a bench. Glazed bridges slide out from the arms to the
+front left door of each aircraft. A promenade follows the lake's outer shore.
 
 **One pattern.** The roof tiles and the roof beams use the same golden-angle points, the spacing of
-seeds in a sunflower. Tiles are solar, clear glass, pearl or planted.
+seeds in a sunflower. Tiles are solar, clear glass, pearl or planted; the planted ones carry
+sedum, grasses and flowers along the eaves.
 
 ## Numbers
 
@@ -44,7 +46,7 @@ Measured from the model:
 | Water terraces | 1.63 km² under water |
 | Halo and veil | Halo at 204 m; veil 141 m tall, 37 m radius at the waist |
 | Fall inside the hall | 57 m through a 34 m wide oculus |
-| Roof | 0.50 km² of ground covered, about 26,300 tiles |
+| Roof | 0.51 km² of ground covered, about 26,300 tiles |
 | In the scene | about 516,000 trees, 5,850 people, 39 aircraft, 29 stands |
 
 Calculated:
@@ -77,3 +79,4 @@ Sources: [CORDIS report on the Endless Runway](https://cordis.europa.eu/project/
 The sun sits 13° up at azimuth 60°, behind a gap left in the peaks, so its first light reaches the
 Halo through the mist. Sky, clouds and mist are computed, not photographs. `mist.py` marches rays
 through the fog after rendering and lets the terrain cast shadows into it, which makes the sunbeams.
+After dark, lamps hidden behind carved stone surrounds light the 180 arches at the top of the dam.
