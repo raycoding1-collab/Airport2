@@ -18,8 +18,8 @@ def key_size(scale): return 2 * round(shots.W * scale * WIDER / 2), 2 * round(sh
 
 
 def step(shot, f):
-    """Frames between keys around frame f. 'dense' marks a stretch that changes too fast to carry pixels far."""
-    t0, t1, n = shot.get('dense', (0, 0, 1)); return n if t0 * FPS <= f < t1 * FPS else shot['every']
+    """Frames between keys around frame f. 'dense' marks stretches that change too fast to carry pixels far."""
+    return next((n for t0, t1, n in shot.get('dense', ()) if t0 * FPS <= f < t1 * FPS), shot['every'])
 
 
 def key_times(shot, a, b):
