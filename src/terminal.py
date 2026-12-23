@@ -30,7 +30,7 @@ def roof(x, y):
     t = np.clip((r - 150) / (R_TIP - 150), 0, 1)
     half = 92 - 34 * smooth(0, .45, t) + 20 * np.exp(-((t - .66) / .20) ** 2)   # a leaf: waist, belly, point
     half = half * np.clip(1 - np.clip((t - .55) / .45, 0, 1) ** 2.1, 0, 1)
-    ridge = 50 - 21 * smooth(0, .85, t)
+    ridge = 50 - 21 * smooth(0, .85, t); ridge = EAVE + (ridge - EAVE) * (1 - .88 * smooth(.76, 1, t))     # sweeps down to a low prow
     d = d + .16 * half                                          # crest sits towards the leading edge
     q = np.clip(np.where(d > 0, d / np.maximum(1.16 * half, 1e-3), -d / np.maximum(.84 * half, 1e-3)), 0, 3)
     arm_f = 1 - q
@@ -82,10 +82,24 @@ def shell(step=2.2):
     return (v, q), (np.concatenate(rows), np.concatenate(beam)), curb(v, eye)
 
 
+def prow():
+    """A smooth nose over each arm's point, where the roof is too narrow for tiles, with a rounded lip and a soffit."""
+    from airside import arm_half, place
+    r = 604 + (R_TIP - .15 - 604) * np.linspace(0, 1, 70) ** .8; s = np.linspace(-1, 1, 41); s = np.sign(s) * np.abs(s) ** .8; parts = []
+    h = arm_half(r); rr, ss = np.meshgrid(r, s, indexing='ij')
+    for k in range(ARMS):
+        p = place(rr.ravel(), (ss * h[:, None]).ravel() * .998, k); z = roof(p[:, 0], p[:, 1])[0]; z = np.maximum(z, EAVE) - .72
+        rows = [np.c_[p, z].reshape(len(r), len(s), 3)]
+        under = np.c_[place(rr.ravel(), (ss * np.maximum(h - .4, .02)[:, None]).ravel(), k), np.full(rr.size, EAVE - 1.95)].reshape(rows[0].shape)
+        v = np.concatenate([rows[0], under[:, ::-1]], 1); n, m = v.shape[:2]; i = np.arange(n * m).reshape(n, m); j = np.roll(i, -1, 1)      # a closed ring at every station
+        parts.append((v.reshape(-1, 3), np.stack([i[:-1], i[1:], j[1:], j[:-1]], -1).reshape(-1, 4)))
+    v = np.concatenate([a for a, _ in parts]); m = len(parts[0][0]); return v, np.concatenate([f + k * m for k, (_, f) in enumerate(parts)])
+
+
 def curb(v, e):
     """Slide the skylight edges onto their true curve, in place, and frame them."""
     def off(x, y):                                              # metres outside the glass
-        return np.minimum((roof(x, y)[2] - .13) * 62, np.hypot(x, y) - 62)
+        r = np.hypot(x, y); return np.minimum((roof(x, y)[2] - .13 * np.sqrt(np.clip((592 - r) / 90, .0004, 1))) * 62, r - 62)
 
     rim = np.unique(e); p = v[rim, :2].copy()
     for _ in range(8):
@@ -110,7 +124,7 @@ def seeds(spacing=4.5):
 
 
 def is_glass(q, r, more=0.0):
-    return (q < .13 + more) | (r < 62)
+    return (q < (.13 + more) * np.sqrt(np.clip((592 - r) / 90, 0, 1))) | (r < 62)       # the arms' skylights close in a long ellipse
 
 
 def scales(spacing=4.5):
@@ -154,7 +168,7 @@ def roof_garden(tiles, blades=110):
 
 def add_shell():
     shell_mesh, beam, frame = shell(); m = principled('Shell', (.62, .60, .55), .5)[0]
-    add_mesh('Roof shell', *shell_mesh, m); add_mesh('Roof eaves', *beam, m); add_mesh('Skylight curbs', *frame, m, False)
+    add_mesh('Roof shell', *shell_mesh, m); add_mesh('Roof eaves', *beam, m); add_mesh('Skylight curbs', *frame, m, False); add_mesh('Roof prows', *prow(), m)
 
 
 def add_garden(tiles):

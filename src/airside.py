@@ -110,16 +110,16 @@ def build():
     disc = lambda r: np.stack([r * np.cos(ang), r * np.sin(ang)], -1)
     deck.append(ribbon(disc(40), disc(R_HUB + 12), DECK + .3, -9))
     for k in range(ARMS):
-        r = np.linspace(R_HUB - 20, R_TIP + 6, 220)
+        r = np.linspace(R_HUB - 20, R_TIP + 46, 240)            # beyond the roof the deck runs on to a point against the apron
         h = arm_half(r)
-        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 2.2, k), DECK + .3, -9))
+        deck.append(ribbon(place(r, -(h + 9), k), place(r, h + 2.2 - 10.9 * smooth(R_TIP - 6, R_TIP + 46, r), k), DECK + .3, -9))
         ra = np.linspace(R_HUB + 45, R_TAXI0 + 8, 160)          # apron on the trailing side
         ha = arm_half(ra)
         reach = 128 * smooth(R_HUB + 20, R_HUB + 130, ra)
         apron.append(ribbon(place(ra, -(ha + 9 + reach), k), place(ra, -(ha + 8), k), DECK, -9))
         mid = -(ha + 9 + .82 * reach)
         line.append(ribbon(place(ra, mid - .35, k), place(ra, mid + .35, k), DECK + .06))
-        rf = np.linspace(R_HUB - 8, R_TIP - 14, 240)
+        rf = np.linspace(R_HUB - 8, R_TIP - 19, 240)
         hf = np.maximum(arm_half(rf) - 9, .5)
         for side in (-1, 1):
             p = place(rf, side * hf, k)
