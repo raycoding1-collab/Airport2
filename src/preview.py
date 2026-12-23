@@ -10,6 +10,7 @@ VIEWS = {   # location, target, lens
     'hero': ((-900, -2050, 560), (60, 60, 10), 25),
     'ring': ((-1720, -900, 70), (-900, 900, 60), 24),
     'plan': ((0, -10, 5200), (0, 0, 0), 35),
+    'hall': ((-86, -70, 9), (6, 4, 15), 17),
     'roof': ((-560, -900, 560), (40, 20, 0), 27),
 }
 
@@ -21,6 +22,6 @@ if __name__ == '__main__':
     camera(*VIEWS[view])
     s.render.engine = 'CYCLES'; s.cycles.samples = spp; s.cycles.use_denoising = True; s.cycles.max_bounces = 5
     s.render.resolution_x, s.render.resolution_y = w, w * 9 // 16
-    s.view_settings.view_transform = 'AgX'; s.view_settings.exposure = -.6
+    s.view_settings.view_transform = 'AgX'; s.view_settings.exposure = 1.6 if view == 'hall' else -.6
     s.render.filepath = os.path.abspath(out)
     t = time.time(); bpy.ops.render.render(write_still=True); print(f'{view}: {time.time() - t:.1f}s')

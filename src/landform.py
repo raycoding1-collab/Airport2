@@ -127,6 +127,21 @@ def principled(name, color, rough=.8, **kw):
     return m, m.node_tree, b
 
 
+def arch_glass(name, tint, reflect=1.0):
+    """Clear architectural glass: Fresnel reflection over straight-through light, so daylight gets in."""
+    import bpy
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    t = m.node_tree; N, L = t.nodes.new, t.links.new
+    clear, gloss = N('ShaderNodeBsdfTransparent'), N('ShaderNodeBsdfGlossy')
+    fr, mix, k = N('ShaderNodeFresnel'), N('ShaderNodeMixShader'), N('ShaderNodeMath')
+    clear.inputs[0].default_value = (*tint, 1); gloss.inputs['Roughness'].default_value = .02
+    fr.inputs[0].default_value = 1.6; k.operation = 'MULTIPLY'; k.inputs[1].default_value = reflect
+    L(fr.outputs[0], k.inputs[0]); L(k.outputs[0], mix.inputs[0])
+    L(clear.outputs[0], mix.inputs[1]); L(gloss.outputs[0], mix.inputs[2])
+    L(mix.outputs[0], t.nodes['Material Output'].inputs[0])
+    return m
+
+
 def ground_material():
     """Forest on gentle slopes, pale streaked limestone on cliffs."""
     m, t, b = principled('Ground', (.05, .08, .03), .95)

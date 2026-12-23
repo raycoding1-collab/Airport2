@@ -4,7 +4,7 @@ Usage: python terminal.py SITE.blend OUT.blend
 """
 import os, sys, math, time
 import numpy as np
-from landform import smooth, add_mesh, principled
+from landform import smooth, add_mesh, principled, arch_glass
 
 ARMS, R_HUB, R_TIP = 6, 235.0, 640.0
 R_EYE = 17.0            # oculus: the waterfall drops through here
@@ -58,7 +58,8 @@ def normal(x, y, e=.6):
 def shell(step=2.2):
     s = np.arange(-R_TIP - 10, R_TIP + 10, step)
     x, y = np.meshgrid(s, s, indexing='ij')
-    z, f, _ = roof(x, y)
+    z, f, c = roof(x, y)
+    f = np.where(is_glass(c, np.hypot(x, y)), -1, f)             # open under the skylights
     n = len(s); i = np.arange(n * n).reshape(n, n)
     q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
     q = q[(f.ravel()[q] > 0).all(1)]
@@ -66,13 +67,22 @@ def shell(step=2.2):
     return np.stack([x, y, z - .9], -1).reshape(-1, 3)[used], inv.reshape(-1, 4)
 
 
-def scales(spacing=4.5):
-    """Overlapping kite-shaped scales, laid out like seeds in a sunflower."""
-    n = int((R_TIP / spacing) ** 2 * 3.7)
-    k = np.arange(n) + .5
+def seeds(spacing=4.5):
+    """Golden-angle points on the roof. Index gaps that are Fibonacci numbers link neighbours."""
+    k = np.arange(int((R_TIP / spacing) ** 2 * 3.7)) + .5
     r, a = spacing * .535 * np.sqrt(k), k * GOLDEN
     x, y = r * np.cos(a), r * np.sin(a)
     z, f, q = roof(x, y)
+    return x, y, z, r, f, q
+
+
+def is_glass(q, r):
+    return (q < .13) | (r < 62)
+
+
+def scales(spacing=4.5):
+    """Overlapping kite-shaped scales, laid out like seeds in a sunflower."""
+    x, y, z, r, f, q = seeds(spacing)
     ok = f > spacing * .55
     x, y, z, r, f, q = x[ok], y[ok], z[ok], r[ok], f[ok], q[ok]
     nn = normal(x, y)
@@ -90,7 +100,7 @@ def scales(spacing=4.5):
     kind = np.zeros(len(x), int)                                # 0 pearl, 1 solar, 2 clear glass, 3 planted
     kind[dice < smooth(.16, .30, q) * (1 - smooth(.62, .86, q))] = 1    # solar flanks fade into pearl
     kind[(q > .80) & (dice > .45) & (f < 26)] = 3               # gardens along the eaves
-    kind[(q < .13) | (r < 62)] = 2                              # skylight spines, glass funnel
+    kind[is_glass(q, r)] = 2                              # skylight spines, glass funnel
     return v, kind
 
 
@@ -99,7 +109,7 @@ def build():
     v, kind = scales()
     mats = (principled('Scale pearl', (.80, .79, .75), .28, Coat_Weight=.5)[0],
             principled('Scale solar', (.012, .030, .075), .12, Metallic=.35, Coat_Weight=1.0)[0],
-            principled('Scale glass', (.55, .72, .70), .04, Metallic=.55)[0],
+            arch_glass('Scale glass', (.84, .93, .92), 1.3),
             principled('Scale planted', (.045, .095, .020), .95)[0])
     for k, name in enumerate(('pearl', 'solar', 'glass', 'planted')):
         p = v[kind == k].reshape(-1, 3)

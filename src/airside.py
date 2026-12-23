@@ -5,7 +5,7 @@ Each arm has an apron on its trailing side and open water on the other.
 """
 import os, sys, math, time
 import numpy as np
-from landform import add_mesh, principled, sweep, smooth, R_RING, W_RING
+from landform import add_mesh, principled, arch_glass, sweep, smooth, R_RING, W_RING
 from terminal import ARMS, R_HUB, R_TIP, EAVE, arm_angle, roof
 
 R_TAXI0, R_TAXI1 = 700.0, 762.0
@@ -85,7 +85,7 @@ def build():
     stone = principled('Deck', (.56, .53, .47), .5)[0]
     yellow = principled('Guide line', (.80, .52, .03), .5)[0]
     steel = principled('Mullion', (.75, .75, .73), .3, Metallic=.6)[0]
-    glass = principled('Facade glass', (.80, .92, .90), .02, Transmission_Weight=.92, IOR=1.12)[0]
+    glass = arch_glass('Facade glass', (.86, .94, .92))
     amber = principled('Interior glow', (.9, .7, .45), .6, Emission_Color=(1, .62, .28, 1), Emission_Strength=1.6)[0]
     deck, apron, line, panes, posts, glow, taxi = [], [], [], [], [], [], []
     ang = np.linspace(0, 2 * math.pi, 1441)
