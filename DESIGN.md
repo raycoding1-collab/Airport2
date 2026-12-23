@@ -1,71 +1,78 @@
-# Cloudwater (云水) International Airport
+# Cloudwater (云水): design notes
 
-A futuristic Chinese hub in a misty karst basin, designed as one rotating system.
-Aircraft, water and people all circulate in the same direction around one centre.
+An airport on the crest of a circular dam, above a misty gorge in karst country.
+Aircraft, water and people all turn the same way around one centre.
 
-## The idea: three loops
+This is a design concept. No aviation, dam or structural engineer has checked it.
 
-1. **Air loop: a circular, banked runway.** About 3 km across, 10 km around, with the
-   terminal, lake and forest inside it. Based on NLR's "Endless Runway" study.
-2. **Water loop: the waterfall is the building's cooling plant and battery.** The roof
-   collects rain and funnels it through a central oculus. It falls through the hall as a
-   vortex, cools the air, reaches the lake below, and is pumped back to roof-ring
-   reservoirs when there is surplus solar power.
-   Storage check: 100,000 m3 raised 60 m = 58.9 GJ = about 16.4 MWh before losses.
-3. **People loop: arrive below, rise through the garden, fan out.** Rail station under the
-   vortex, forest terraces around it, then six curved arms to the gates.
+## The idea: one machine, three loops
 
-**Form:** a six-armed pinwheel. The arms sweep the way traffic flows on the ring, so
-aircraft park at an angle and leave forwards, with no pushback. Overlapping dragon-scale
-roof panels in a golden-angle pattern: solar glass, clear glass or planted.
-Garden canyons with waterfalls sit between the arms.
+**1. Air.** The runway is a banked ring on top of the dam. A plane can touch down at the point
+that faces the wind, roll out along the curve, and leave by a curved exit without crossing
+another runway. Stands sit at an angle on the trailing side of each arm, so aircraft leave
+forwards with no pushback.
 
-## Research findings
+**2. Water.** The lake inside the ring is the upper half of a pumped-storage battery and the river
+in the gorge is the lower half. Spare power pumps water up. When the grid needs it back, water drops
+through turbines and a share goes over the spillways. If the falls are running, the airport is
+supplying power.
 
-| Precedent | Used for | Facts found |
+Above the hall hangs the Halo, a ring of gardens on six leaning masts. A veil of water runs down
+the twisted cables beneath it. Its shape is that of a cooling tower without walls: straight lines
+that together make a curved, narrow-waisted surface. The water lands on the glass funnel in the
+roof, passes the oculus and falls through the hall to a pool.
+
+**3. People.** Trains cross the gorge on a viaduct and enter through the dam, bound for a station
+below the hall. Passengers rise beside the waterfall, pass between forest terraces and take one
+of six curved arms to the gate.
+
+**One pattern.** The roof tiles and the roof beams use the same golden-angle points, the spacing of
+seeds in a sunflower. Tiles are solar, clear glass, pearl or planted.
+
+## Numbers
+
+Measured from the model:
+
+| | |
+|---|---|
+| Runway centreline | 1,500 m radius, 9.4 km round, 140 m wide |
+| Runway bank | 0° at the inner edge to 17.6° at the outer edge |
+| River to dam crest | 128 m (-90 m to +38 m) |
+| Spillways | 91 of 180 bays, each dropping about 85 m |
+| Lake at -6 m | 1.45 km² of open water |
+| Water terraces | 1.63 km² under water |
+| Halo and veil | Halo at 204 m; veil 141 m tall, 37 m radius at the waist |
+| Fall inside the hall | 57 m through a 34 m wide oculus |
+| Roof | 0.43 km² of ground covered, about 26,300 tiles |
+| In the scene | 515,720 trees, 5,481 people, 39 aircraft, 29 stands |
+
+Calculated:
+
+- **Bank angle:** `atan(v² / (g R))` with v = 70 m/s and R = 1,570 m gives 17.6°.
+- **Storage:** 1.45 km² x 2 m = 2.91 million m³. Dropped 84 m, that is 665 MWh, or about 530 MWh
+  after an assumed 80% round-trip efficiency.
+
+Not worked out: turbine size, water lost to evaporation and spray, how spray affects aircraft,
+noise, dam foundations, evacuation, and approach procedures for a curved runway. The station,
+turbine hall and pumps are part of the idea but are not modelled.
+
+## Precedents
+
+| Precedent | Used for | What was found |
 |---|---|---|
-| NLR Endless Runway (EU, 2012-14) | Air loop | Sources give 3 km or 3.5 km diameter, 10 km length. Banked, steeper towards the outside. High wind limits use to two opposite points. Build cost estimated 10-70% higher. Bank angle not found: ours is a design choice. |
-| Jewel Changi Rain Vortex | Water loop | About 40 m fall, about 10,000 US gal/min at high flow, 11-12 m oculus, gridshell about 200 x 150 m. |
-| Beijing Daxing | Terminal plan | Central hub with five wings, eight C-shaped columns, about 600 m from centre to far end, 350,000 m2 roof. |
-| MAD Changchun T3, Lishui | Garden terminal | Feather-like roofs, garden courts between fingers. |
+| Endless Runway study (EU, 2012-14) | Air loop | Ring of 3 to 3.5 km diameter, about 10 km long, banked more steeply towards the outside. High wind limits it to two opposite landing points. Build cost put at 10 to 70% more. |
+| Jewel Changi | Fall through the hall | About 40 m fall through an 11 to 12 m oculus in a gridshell roof. |
+| Beijing Daxing | Plan | Central hub with radiating arms, about 600 m from centre to the far end. |
+| MAD's Changchun T3 and Lishui | Garden terminal | Feather-like roofs with garden courts between the fingers. |
 
-Sources: [CORDIS final report](https://cordis.europa.eu/project/id/308292/reporting),
+Sources: [CORDIS report on the Endless Runway](https://cordis.europa.eu/project/id/308292/reporting),
 [Dezeen on Jewel](https://www.dezeen.com/2019/03/12/moshe-safdie-worlds-tallest-indoor-waterfall-changi-airport/),
-[Buro Happold](https://www.burohappold.com/projects/jewel-changi-airport/),
+[Buro Happold on Jewel](https://www.burohappold.com/projects/jewel-changi-airport/),
 [Arup on Daxing](https://www.arup.com/projects/beijing-daxing-international-airport/),
-[MAD Lishui](https://www.dezeen.com/2026/02/10/mad-lishui-airport/)
+[Dezeen on Lishui](https://www.dezeen.com/2026/02/10/mad-lishui-airport/)
 
-## Production facts
+## Light
 
-- Machine: 4 CPU cores, 15 GB RAM, no GPU. Blender 5.2.6 LTS as the `bpy` Python module.
-- Benchmark: 6,000 instanced trees, 960x540 at 32 samples took 17.8 s, or 0.93 M samples/s.
-  At that rate a 3840x2160 frame at 128 samples takes about 19 minutes; real scenes will be slower.
-- People: Blender's human base meshes bundle on download.blender.org (check its licence first).
-- Paid GPU rendering is not used unless the user agrees to it.
-
-## Build plan
-
-- [x] 1. Sky: `src/sky.py` works at 1536 px. Still to do: final 8K render, crisper cloud detail, warmer light
-- [x] 2. Terrain: `src/landform.py` (karst, basin, lake, ring runway banked 0-17.6 deg). Cliff greenery and valley mist come with step 5
-- [x] 3. Terminal: `src/terminal.py`, `src/airside.py`. Works. To refine: eave edges, more pearl-to-solar contrast
-- [ ] 4. Water: central fall done in `src/hall.py`. Still to do: canyon falls from the arm eaves, mist at the pool and over the lake
-- [ ] 5. Nature: `src/nature.py` forest and terrace trees done. Still to do: greener cliffs, shrubs and trailing plants on terrace walls, ground cover, valley mist
-- [ ] 6. Life: `src/aircraft.py` has both aircraft, jet bridges and traffic. Still to do: people, service vehicles, stand markings
-- [ ] 7. Low-resolution camera and lighting tests, then refine
-- [ ] 8. Final 4K stills: aerial hero, vortex hall, water canyon, gates, ring landing, dusk
-- [ ] 9. Export .blend and GLB, build the interactive viewer, publish privately
-
-## How to work on it
-
-Sky, only when the light changes (about 15 s): `python src/sky.py OUT 1536`
-
-Whole scene (about 15 s): `src/build.sh WORKDIR /full/path/OUT.exr 0.5` writes `WORKDIR/airport.blend`.
-The last value is forest density; use 1.0 for finals.
-
-One view (about 10-20 s): `python src/preview.py WORKDIR/airport.blend view.png hero|ring|plan|roof|hall|gates 720 14`
-
-- Terminal roof method: one height field, a smooth union of the hub and six spiral arms, so
-  there are no seams. Scales and roof beams share the same golden-angle points.
-- The sun is at azimuth 60, elevation 9. The hall camera at 245 degrees looks into it, through the fall.
-- Hall view to improve: plain floor needs stone pattern and reflections, walls need planting,
-  scene needs people and walkways, and the space needs mist for light shafts.
+The sun sits 13° up at azimuth 60°, behind a gap left in the peaks, so its first light reaches the
+Halo through the mist. Sky, clouds and mist are computed, not photographs. `mist.py` marches rays
+through the fog after rendering and lets the terrain cast shadows into it, which makes the sunbeams.

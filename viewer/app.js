@@ -14,8 +14,8 @@ const shots = [
 const facts = [
   ['530 MWh', 'released when the lake drops 2 m'], ['128 m', 'from the river to the crest of the dam'],
   ['9.4 km', 'around the runway centreline'], ['17.6°', 'steepest bank, at the outer edge'],
-  ['141 m', 'fall of the water veil under the Halo'], ['91', 'spillways, each dropping about 84 m'],
-  ['0.51 km²', 'of roof over the hall and six arms'], ['1.6 km²', 'of water terraces between runway and lake'],
+  ['141 m', 'fall of the water veil under the Halo'], ['91', 'spillways, each dropping about 85 m'],
+  ['0.43 km²', 'of ground covered by one continuous roof'], ['1.6 km²', 'of water terraces between runway and lake'],
 ];
 $('facts').innerHTML = facts.map(([n, t]) => `<div><strong>${n}</strong>${t}</div>`).join('');
 $('shots').innerHTML = shots.map(([k, t]) => `<button data-k="${k}"><img loading="lazy" src="img/${k}-1600.jpg" alt="${t}"><span>${t}</span></button>`).join('');
