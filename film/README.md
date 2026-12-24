@@ -28,7 +28,7 @@ python finish.py luts WORK
 python server.py ../cloudwater.blend WORK &        # stop it with: touch WORK/stop
 python build.py jobs WORK gorge                    # and each other shot; finished keys are skipped
 python build.py make WORK gorge WORK/shots/gorge.mp4
-python assemble.py WORK cloudwater.mp4 2560 20     # width and quality: lower is better and larger
+python assemble.py WORK cloudwater.mp4 2560 21     # width and quality: lower is better and larger
 ```
 
 `motion.save_folk(WORK)` and `motion.save_planes(WORK)`, run once inside the server, give the builder the crowd and the aircraft shapes.

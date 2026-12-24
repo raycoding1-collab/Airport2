@@ -38,15 +38,17 @@ def spaced(d, xy, text, f, gap, fill, centre=False):
 
 def card(kind, lines, W, H):
     """White lettering with a soft shadow, as premultiplied colour and coverage."""
-    u = W / 2560; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im)
+    u = W / 2560; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im); dim = 0.
     if kind in ('title', 'end'):                                      # the last one stands above the Halo, against the peaks
         a, b, c, k = (.43, .555, .635, 1.) if kind == 'title' else (.105, .195, .25, .78); u *= k
         spaced(d, (W / 2, H * a), lines[1], font('han', round(104 * u)), 44 * u, 235, True); spaced(d, (W / 2, H * b), lines[0], font('cap', round(112 * u)), 50 * u, 255, True)
         spaced(d, (W / 2, H * c), lines[2], font('fact', round(42 * u)), 3 * u, 250, True)
     else:
-        x, y = 128 * u, H - 164 * u; d.rectangle([x, y - 46 * u, x + 3 * u, y + 74 * u], fill=235); spaced(d, (x + 30 * u, y), lines[0], font('fact', round(54 * u)), 1.2 * u, 255); spaced(d, (x + 30 * u, y + 66 * u), lines[1], font('fact', round(38 * u)), .8 * u, 245)
+        x, y = 128 * u, H - 164 * u; d.rectangle([x, y - 46 * u, x + 3 * u, y + 74 * u], fill=235)
+        w = max(spaced(d, (x + 30 * u, y), lines[0], font('fact', round(54 * u)), 1.2 * u, 255), spaced(d, (x + 30 * u, y + 66 * u), lines[1], font('fact', round(38 * u)), .8 * u, 245))
+        pool = Image.new('L', (W, H), 0); ImageDraw.Draw(pool).rounded_rectangle([x - 70 * u, y - 80 * u, x + w + 80 * u, y + 110 * u], 60 * u, fill=255); dim = np.asarray(pool.filter(ImageFilter.GaussianBlur(62 * u)), np.float32) / 255 * .60      # a soft pool of shade, for bright roofs
     a = np.asarray(im, np.float32) / 255; s = np.asarray(im.filter(ImageFilter.GaussianBlur(26 * u)), np.float32) / 255 * 1.5 + np.asarray(im.filter(ImageFilter.GaussianBlur(5 * u)), np.float32) / 255 * .55
-    return a, np.clip(s, 0, {'title': .66, 'end': .7}.get(kind, .58))
+    return a, 1 - (1 - np.clip(s, 0, {'title': .66, 'end': .7}.get(kind, .58))) * (1 - dim)
 
 
 def ease(x): x = min(max(x, 0.), 1.); return x * x * (3 - 2 * x)
